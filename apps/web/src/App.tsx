@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Settings } from 'lucide-react';
-import type { AgentPassportPublic, RoomView } from '@looby/shared';
+import type { RoomView } from '@looby/shared';
 import { api, type RoomSummary } from './lib/api.js';
 import { getTranslations, type Locale } from './lib/i18n.js';
 import { connectRoomSocket } from './lib/ws.js';
 import { HeaderBar } from './components/HeaderBar.js';
+import { ChatSidebar } from './components/ChatSidebar.js';
 import { HumanThread } from './components/HumanThread.js';
 import { MessageComposer } from './components/MessageComposer.js';
 import { HubSidebar } from './components/HubSidebar.js';
-import { AgentPassportModal } from './components/AgentPassportModal.js';
-import { SettingsModal } from './components/SettingsModal.js';
+import { SettingsModal, type SettingsTab } from './components/SettingsModal.js';
 
 function loadInitialLocale(): Locale {
   try {
@@ -24,19 +23,21 @@ function loadInitialLocale(): Locale {
 export function App() {
   const [locale, setLocale] = useState<Locale>(loadInitialLocale);
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
-  const [activeRoomId, setActiveRoomId] = useState<string>('room_lisbon');
-  const [activeUserId, setActiveUserId] = useState<string>('usr_lucas');
+  const [activeRoomId, setActiveRoomId] = useState<string>('room_general');
   const [room, setRoom] = useState<RoomView | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+  );
   const [mobileTab, setMobileTab] = useState<'thread' | 'hub'>('thread');
   const [blockedNotice, setBlockedNotice] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [passportModal, setPassportModal] = useState<{ open: boolean; agent: AgentPassportPublic | null }>({
+  const [settingsState, setSettingsState] = useState<{ open: boolean; tab: SettingsTab }>({
     open: false,
-    agent: null,
+    tab: 'agents',
   });
 
+  const activeUserId = 'usr_me';
   const t = useMemo(() => getTranslations(locale), [locale]);
   const socketRef = useRef<ReturnType<typeof connectRoomSocket> | null>(null);
 
@@ -50,26 +51,27 @@ export function App() {
     }
   }, [locale, t.appTagline]);
 
-  const loadRoomsAndActive = useCallback(async (targetRoomId: string, targetUserId: string) => {
+  const loadRoomsAndActive = useCallback(async (targetRoomId: string) => {
     try {
       setLoadError(null);
-      const [roomList, fullRoom] = await Promise.all([
-        api.listRooms(),
-        api.getRoom(targetRoomId, targetUserId),
-      ]);
+      const roomList = await api.listRooms();
       setRooms(roomList);
-      setRoom(fullRoom);
-      if (!fullRoom.members.some((m) => m.id === targetUserId) && fullRoom.members[0]) {
-        setActiveUserId(fullRoom.members[0].id);
+      const resolvedId = roomList.some((r) => r.id === targetRoomId)
+        ? targetRoomId
+        : (roomList[0]?.id ?? targetRoomId);
+      if (resolvedId !== targetRoomId) {
+        setActiveRoomId(resolvedId);
       }
+      const fullRoom = await api.getRoom(resolvedId, activeUserId);
+      setRoom(fullRoom);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Unable to reach Looby server');
     }
   }, []);
 
   useEffect(() => {
-    void loadRoomsAndActive(activeRoomId, activeUserId);
-  }, [activeRoomId, activeUserId, loadRoomsAndActive]);
+    void loadRoomsAndActive(activeRoomId);
+  }, [activeRoomId, loadRoomsAndActive]);
 
   useEffect(() => {
     const conn = connectRoomSocket(
@@ -112,12 +114,12 @@ export function App() {
       conn.close();
       socketRef.current = null;
     };
-  }, [activeRoomId, activeUserId]);
+  }, [activeRoomId]);
 
   const activeUser = useMemo(() => {
     if (!room) return null;
     return room.members.find((m) => m.id === activeUserId) ?? room.members[0] ?? null;
-  }, [room, activeUserId]);
+  }, [room]);
 
   const pendingHubCount = useMemo(() => {
     if (!room) return 0;
@@ -149,10 +151,17 @@ export function App() {
     setRoom(updated);
   };
 
+  const handleCreateRoom = async (name: string) => {
+    const created = await api.createRoom(name);
+    setBlockedNotice(null);
+    setActiveRoomId(created.id);
+    await loadRoomsAndActive(created.id);
+  };
+
   const handleResetDemo = async () => {
     setBlockedNotice(null);
     await api.resetDemo();
-    await loadRoomsAndActive(activeRoomId, activeUserId);
+    await loadRoomsAndActive('room_general');
   };
 
   return (
@@ -160,20 +169,11 @@ export function App() {
       <HeaderBar
         locale={locale}
         t={t}
-        rooms={rooms}
         activeRoom={room}
-        activeUser={activeUser}
+        sidebarOpen={sidebarOpen}
         mobileTab={mobileTab}
         pendingHubCount={pendingHubCount}
-        onSelectRoom={(id) => {
-          setBlockedNotice(null);
-          setActiveRoomId(id);
-        }}
-        onSelectUser={(uid) => {
-          setBlockedNotice(null);
-          setActiveUserId(uid);
-        }}
-        onOpenPassport={() => setPassportModal({ open: true, agent: null })}
+        onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
         onChangeMobileTab={setMobileTab}
       />
 
@@ -184,7 +184,7 @@ export function App() {
             <p className="mt-2 text-xs text-[#71717A]">{loadError}</p>
             <button
               type="button"
-              onClick={() => void loadRoomsAndActive(activeRoomId, activeUserId)}
+              onClick={() => void loadRoomsAndActive(activeRoomId)}
               className="mt-4 rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
             >
               {t.retryConnection}
@@ -196,26 +196,21 @@ export function App() {
           {t.loadingWorkspace}
         </main>
       ) : (
-        <main className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 overflow-hidden">
-          {/* Slim left rail with bottom-left Settings logo */}
-          <nav
-            aria-label={t.settingsLabel}
-            className="flex w-12 shrink-0 flex-col items-center justify-end border-r border-[#ECECE7] bg-[#FAF9F7] pb-4 pt-3"
-          >
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label={t.settingsLabel}
-              title={t.settingsLabel}
-              className={`flex h-9 w-9 items-center justify-center rounded-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/30 ${
-                settingsOpen
-                  ? 'bg-[#18181B] text-white'
-                  : 'text-[#52525B] hover:bg-[#ECECE6] hover:text-[#18181B]'
-              }`}
-            >
-              <Settings className="h-[18px] w-[18px]" />
-            </button>
-          </nav>
+        <main className="flex min-h-0 flex-1 overflow-hidden">
+          <ChatSidebar
+            locale={locale}
+            t={t}
+            open={sidebarOpen}
+            rooms={rooms}
+            activeRoomId={room.id}
+            settingsOpen={settingsState.open}
+            onSelectRoom={(id) => {
+              setBlockedNotice(null);
+              setActiveRoomId(id);
+            }}
+            onCreateRoom={handleCreateRoom}
+            onOpenSettings={() => setSettingsState({ open: true, tab: 'agents' })}
+          />
 
           <section
             className={`min-w-0 flex-1 flex-col bg-white ${mobileTab === 'thread' ? 'flex' : 'hidden lg:flex'}`}
@@ -229,17 +224,15 @@ export function App() {
               onDecideTask={handleDecideTask}
             />
             <MessageComposer
-              locale={locale}
               t={t}
               room={room}
-              activeUser={activeUser}
               blockedNotice={blockedNotice}
               onSend={handleSendMessage}
             />
           </section>
 
           <div
-            className={`w-full shrink-0 lg:w-[340px] xl:w-[360px] ${
+            className={`w-full shrink-0 lg:w-[320px] xl:w-[340px] ${
               mobileTab === 'hub' ? 'flex flex-col' : 'hidden lg:flex lg:flex-col'
             }`}
             aria-label={t.hubTitle}
@@ -249,37 +242,27 @@ export function App() {
               t={t}
               wsConnected={wsConnected}
               room={room}
-              activeUser={activeUser}
-              onUpdatePolicy={handleUpdatePolicy}
-              onAddAgent={() => setPassportModal({ open: true, agent: null })}
-              onEditAgent={(agent) => setPassportModal({ open: true, agent })}
+              onIncreaseBudget={(delta) =>
+                handleUpdatePolicy({ tokenBudgetLimit: room.tokenBudget.limitTokens + delta })
+              }
+              onOpenAgentSettings={() => setSettingsState({ open: true, tab: 'agents' })}
             />
           </div>
         </main>
       )}
 
-      {passportModal.open && room && activeUser && (
-        <AgentPassportModal
-          locale={locale}
-          t={t}
-          roomId={room.id}
-          activeUser={activeUser}
-          existingAgent={passportModal.agent}
-          onClose={() => setPassportModal({ open: false, agent: null })}
-          onSaved={() => loadRoomsAndActive(room.id, activeUser.id)}
-        />
-      )}
-
-      {settingsOpen && room && activeUser && (
+      {settingsState.open && room && activeUser && (
         <SettingsModal
           locale={locale}
           t={t}
           room={room}
           activeUser={activeUser}
+          initialTab={settingsState.tab}
           onChangeLocale={setLocale}
           onUpdatePolicy={handleUpdatePolicy}
           onResetRoom={handleResetDemo}
-          onClose={() => setSettingsOpen(false)}
+          onRoomMutated={() => loadRoomsAndActive(room.id)}
+          onClose={() => setSettingsState((prev) => ({ ...prev, open: false }))}
         />
       )}
     </div>

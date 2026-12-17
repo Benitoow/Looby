@@ -25,6 +25,8 @@ const (
 type AgentAdapterType string
 
 const (
+	AdapterCustomGPT  AgentAdapterType = "custom_gpt"
+	AdapterLocal      AgentAdapterType = "local"
 	AdapterDemo       AgentAdapterType = "demo"
 	AdapterOpenCode   AgentAdapterType = "opencode"
 	AdapterOpenRouter AgentAdapterType = "openrouter"
@@ -34,7 +36,7 @@ const (
 
 func IsValidAdapterType(t AgentAdapterType) bool {
 	switch t {
-	case AdapterDemo, AdapterOpenCode, AdapterOpenRouter, AdapterOpenAI, AdapterWebhook:
+	case AdapterCustomGPT, AdapterLocal, AdapterDemo, AdapterOpenCode, AdapterOpenRouter, AdapterOpenAI, AdapterWebhook:
 		return true
 	default:
 		return false

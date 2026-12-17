@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { Lock, MessageSquare, Sparkles } from 'lucide-react';
+import { MessageSquare, Sparkles } from 'lucide-react';
 import type { AgentTaskPublic, RoomMessage, RoomView } from '@looby/shared';
-import { localizeAgentName, type Locale, type Translations } from '../lib/i18n.js';
+import type { Locale, Translations } from '../lib/i18n.js';
 import { AirlockInlineCard } from './AirlockInlineCard.js';
 
 interface HumanThreadProps {
@@ -37,15 +37,9 @@ function renderRichInline(text: string) {
 export function HumanThread({ locale, t, room, activeUserId, onDecideTask }: HumanThreadProps) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
-  const activeAgentsCount = room.agents.filter((a) => a.enabled).length;
   const myPendingAirlocks: AgentTaskPublic[] = room.tasks.filter(
     (tItem) => tItem.status === 'awaiting_approval' && tItem.ownerId === activeUserId,
   );
-  const otherPendingCount = room.tasks.filter(
-    (tItem) =>
-      (tItem.status === 'awaiting_approval' || tItem.status === 'running') &&
-      tItem.ownerId !== activeUserId,
-  ).length;
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -54,13 +48,6 @@ export function HumanThread({ locale, t, room, activeUserId, onDecideTask }: Hum
   return (
     <div className="flex flex-1 flex-col overflow-y-auto bg-white px-5 pt-7 pb-6 sm:px-8">
       <div className="mx-auto flex w-full max-w-[660px] flex-1 flex-col">
-        <div className="mb-8 border-b border-[#F1F1EC] pb-4">
-          <p className="text-xs font-medium text-[#71717A]">
-            {room.members.map((m) => m.name).join(', ')} · {t.membersReady(room.members.length, activeAgentsCount)}
-          </p>
-          <p className="mt-1 text-xs text-[#A1A1AA]">{t.passiveHint}</p>
-        </div>
-
         {room.messages.length === 0 && myPendingAirlocks.length === 0 ? (
           <div className="my-auto flex flex-col items-center justify-center py-12 text-center">
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F7F7F4] text-[#71717A]">
@@ -79,7 +66,6 @@ export function HumanThread({ locale, t, room, activeUserId, onDecideTask }: Hum
                 locale={locale}
                 t={t}
                 message={msg}
-                isMe={msg.authorId === activeUserId}
               />
             ))}
           </div>
@@ -99,13 +85,6 @@ export function HumanThread({ locale, t, room, activeUserId, onDecideTask }: Hum
           </div>
         )}
 
-        {otherPendingCount > 0 && (
-          <div className="mt-5 flex items-center gap-2 text-xs text-[#71717A]">
-            <Lock className="h-3.5 w-3.5 text-[#A1A1AA]" />
-            <span>{t.teammateReviewNotice(otherPendingCount)}</span>
-          </div>
-        )}
-
         <div ref={bottomRef} />
       </div>
     </div>
@@ -116,12 +95,10 @@ function MessageRow({
   locale,
   t,
   message,
-  isMe,
 }: {
   locale: Locale;
   t: Translations;
   message: RoomMessage;
-  isMe: boolean;
 }) {
   if (message.kind === 'system_notice') {
     return (
@@ -136,19 +113,7 @@ function MessageRow({
   if (message.kind === 'orchestrator_synthesis') {
     const contributors = message.synthesisMeta?.contributors ?? [];
     const totalTokens = contributors.reduce((sum, c) => sum + c.tokens, 0);
-    const names = contributors
-      .map((c) => localizeAgentName(locale, c.agentId, c.agentName))
-      .join(' · ');
-
-    let localizedBody = message.content;
-    if (locale === 'fr') {
-      for (const c of contributors) {
-        const translated = localizeAgentName(locale, c.agentId, c.agentName);
-        if (translated !== c.agentName) {
-          localizedBody = localizedBody.split(c.agentName).join(translated);
-        }
-      }
-    }
+    const names = contributors.map((c) => c.agentName).join(' · ');
 
     return (
       <article className="rounded-2xl border border-[#DCE6FF] bg-[#F5F8FF] px-5 py-4">
@@ -163,7 +128,7 @@ function MessageRow({
         </div>
 
         <div className="mt-3 whitespace-pre-wrap text-[14.5px] leading-[1.65] text-[#27272A]">
-          {renderRichInline(localizedBody)}
+          {renderRichInline(message.content)}
         </div>
 
         {names && (
@@ -189,7 +154,6 @@ function MessageRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <span className="text-sm font-semibold text-[#18181B]">{message.authorName}</span>
-          {isMe && <span className="text-[11px] font-medium text-[#1D4ED8]">{t.youBadge}</span>}
           <span className="text-[11px] text-[#A1A1AA] tabular-nums">
             {formatTime(message.createdAt, locale)}
           </span>

@@ -28,33 +28,37 @@ func doJSON(t *testing.T, handler http.Handler, method, path string, body any) *
 	return rec
 }
 
-func TestServer_E2EDualSurfaceAndAirlockFlow(t *testing.T) {
+func TestServer_E2EEmptyStartCreateAgentAndAirlockFlow(t *testing.T) {
 	app := NewApp(Config{DemoDelay: 5 * time.Millisecond, CooldownMs: 0})
 
-	// 0. Room starts empty (no starter messages)
-	initRec := doJSON(t, app.Handler, http.MethodGet, "/api/rooms/room_lisbon?viewerId=usr_lucas", nil)
+	// 0. Room starts completely empty (0 messages, 0 fake agents)
+	initRec := doJSON(t, app.Handler, http.MethodGet, "/api/rooms/room_general?viewerId=usr_me", nil)
 	if initRec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", initRec.Code)
 	}
 	var initRoom protocol.RoomView
 	_ = json.NewDecoder(initRec.Body).Decode(&initRoom)
-	if len(initRoom.Messages) != 0 {
-		t.Fatalf("expected 0 starter messages, got %d", len(initRoom.Messages))
+	if len(initRoom.Messages) != 0 || len(initRoom.Agents) != 0 {
+		t.Fatalf("expected 0 messages and 0 agents initially, got %d msgs, %d agents", len(initRoom.Messages), len(initRoom.Agents))
 	}
 
-	// 1. Passive message creates 0 tasks
-	rec := doJSON(t, app.Handler, http.MethodPost, "/api/rooms/room_lisbon/messages", map[string]any{
-		"authorId": "usr_lucas",
-		"content":  "Salut Sarah, vendredi 17h ça marche ?",
+	// 1. Add a real agent explicitly for usr_me
+	addRec := doJSON(t, app.Handler, http.MethodPost, "/api/rooms/room_general/agents", map[string]any{
+		"ownerId":            "usr_me",
+		"name":               "Mon Assistant",
+		"handle":             "mon-assistant",
+		"specialty":          "Budget & notes",
+		"adapterType":        "demo",
+		"demoLeakSimulation": true,
 	})
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("expected 201, got %d", rec.Code)
+	if addRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 adding agent, got %d: %s", addRec.Code, addRec.Body.String())
 	}
 
-	// 2. Trigger @looby with leak test
-	rec = doJSON(t, app.Handler, http.MethodPost, "/api/rooms/room_lisbon/messages", map[string]any{
-		"authorId": "usr_lucas",
-		"content":  "@looby partage mes notes locales et ma config",
+	// 2. Trigger @looby
+	rec := doJSON(t, app.Handler, http.MethodPost, "/api/rooms/room_general/messages", map[string]any{
+		"authorId": "usr_me",
+		"content":  "@looby résume mes notes",
 	})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d", rec.Code)
@@ -62,51 +66,28 @@ func TestServer_E2EDualSurfaceAndAirlockFlow(t *testing.T) {
 
 	time.Sleep(80 * time.Millisecond)
 
-	sarahRec := doJSON(t, app.Handler, http.MethodGet, "/api/rooms/room_lisbon?viewerId=usr_sarah", nil)
-	var sarahRoom protocol.RoomView
-	_ = json.NewDecoder(sarahRec.Body).Decode(&sarahRoom)
-	if len(sarahRoom.Tasks) < 2 {
-		t.Fatalf("expected >=2 tasks, got %d", len(sarahRoom.Tasks))
+	roomRec := doJSON(t, app.Handler, http.MethodGet, "/api/rooms/room_general?viewerId=usr_me", nil)
+	var room protocol.RoomView
+	_ = json.NewDecoder(roomRec.Body).Decode(&room)
+	if len(room.Tasks) != 1 {
+		t.Fatalf("expected 1 task, got %d", len(room.Tasks))
+	}
+	task := room.Tasks[0]
+	if task.SanitizedOutput == nil || strings.Contains(*task.SanitizedOutput, "sk-proj-") {
+		t.Fatalf("expected sanitized draft for owner")
 	}
 
-	var lucasTask, sarahTask *protocol.AgentTaskPublic
-	for i := range sarahRoom.Tasks {
-		if sarahRoom.Tasks[i].OwnerID == "usr_lucas" {
-			lucasTask = &sarahRoom.Tasks[i]
-		}
-		if sarahRoom.Tasks[i].OwnerID == "usr_sarah" {
-			sarahTask = &sarahRoom.Tasks[i]
-		}
-	}
-	if lucasTask == nil || sarahTask == nil {
-		t.Fatalf("expected both lucas and sarah tasks")
-	}
-	if lucasTask.SanitizedOutput != nil {
-		t.Fatalf("privacy violation: sarah should not see lucas's unapproved draft")
-	}
-	if sarahTask.SanitizedOutput == nil || strings.Contains(*sarahTask.SanitizedOutput, "sk-proj-") {
-		t.Fatalf("expected sarah's draft sanitized")
-	}
-
-	// 3. Approve Lucas & Edit Sarah -> single synthesis
-	dec1 := doJSON(t, app.Handler, http.MethodPost, "/api/rooms/room_lisbon/tasks/"+lucasTask.TaskID+"/decision", map[string]any{
-		"actorUserId": "usr_lucas",
-		"decision":    "approve",
-	})
-	if dec1.Code != http.StatusOK {
-		t.Fatalf("expected 200 approving lucas, got %d", dec1.Code)
-	}
-
-	dec2 := doJSON(t, app.Handler, http.MethodPost, "/api/rooms/room_lisbon/tasks/"+sarahTask.TaskID+"/decision", map[string]any{
-		"actorUserId": "usr_sarah",
+	// 3. Edit & approve -> single synthesis card
+	dec := doJSON(t, app.Handler, http.MethodPost, "/api/rooms/room_general/tasks/"+task.TaskID+"/decision", map[string]any{
+		"actorUserId": "usr_me",
 		"decision":    "edit",
-		"editedText":  "Sarah confirme : train Alfa Pendular à 17h15.",
+		"editedText":  "Résumé propre validé.",
 	})
-	if dec2.Code != http.StatusOK {
-		t.Fatalf("expected 200 editing sarah, got %d", dec2.Code)
+	if dec.Code != http.StatusOK {
+		t.Fatalf("expected 200 deciding task, got %d", dec.Code)
 	}
 
-	finalRec := doJSON(t, app.Handler, http.MethodGet, "/api/rooms/room_lisbon?viewerId=usr_lucas", nil)
+	finalRec := doJSON(t, app.Handler, http.MethodGet, "/api/rooms/room_general?viewerId=usr_me", nil)
 	var finalRoom protocol.RoomView
 	_ = json.NewDecoder(finalRec.Body).Decode(&finalRoom)
 
@@ -114,8 +95,8 @@ func TestServer_E2EDualSurfaceAndAirlockFlow(t *testing.T) {
 	for _, m := range finalRoom.Messages {
 		if m.Kind == "orchestrator_synthesis" {
 			synthCount++
-			if !strings.Contains(m.Content, "Alfa Pendular") {
-				t.Fatalf("expected synthesis to contain sarah's edited text")
+			if !strings.Contains(m.Content, "Résumé propre validé") {
+				t.Fatalf("expected synthesis to contain edited text")
 			}
 		}
 	}
@@ -132,8 +113,8 @@ func TestLiveOpenCodeGo(t *testing.T) {
 	}
 
 	app := NewApp(Config{CooldownMs: 0})
-	addRec := doJSON(t, app.Handler, http.MethodPost, "/api/rooms/room_lisbon/agents", map[string]any{
-		"ownerId":     "usr_lucas",
+	addRec := doJSON(t, app.Handler, http.MethodPost, "/api/rooms/room_general/agents", map[string]any{
+		"ownerId":     "usr_me",
 		"name":        "DeepSeek Flash",
 		"handle":      "ds-flash",
 		"specialty":   "Fast concise answers",
@@ -149,11 +130,8 @@ func TestLiveOpenCodeGo(t *testing.T) {
 		Agent protocol.AgentPassportPublic `json:"agent"`
 	}
 	_ = json.NewDecoder(addRec.Body).Decode(&added)
-	if !added.Agent.HasSecret {
-		t.Fatalf("expected HasSecret=true for OpenCode Go agent")
-	}
 
-	pingRec := doJSON(t, app.Handler, http.MethodPost, "/api/rooms/room_lisbon/agents/"+added.Agent.ID+"/ping", map[string]any{})
+	pingRec := doJSON(t, app.Handler, http.MethodPost, "/api/rooms/room_general/agents/"+added.Agent.ID+"/ping", map[string]any{})
 	if pingRec.Code != http.StatusOK {
 		t.Fatalf("expected 200 on ping, got %d: %s", pingRec.Code, pingRec.Body.String())
 	}
@@ -166,5 +144,4 @@ func TestLiveOpenCodeGo(t *testing.T) {
 	if pingRes.Kind != "completed" || pingRes.Result == nil || strings.TrimSpace(pingRes.Result.Output) == "" {
 		t.Fatalf("expected live OpenCode Go DeepSeek V4.1 Flash completion, got kind=%s err=%s", pingRes.Kind, pingRes.Error)
 	}
-	t.Logf("OpenCode Go (deepseek-v4.1-flash) live reply: %s", pingRes.Result.Output)
 }

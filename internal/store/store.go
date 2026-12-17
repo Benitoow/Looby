@@ -195,7 +195,6 @@ func ProjectRoomForViewer(room *RoomRecord, viewerUserID string) protocol.RoomVi
 }
 
 func buildSeedRooms(defaults Defaults) []*RoomRecord {
-	now := time.Now().UTC()
 	budget := defaults.TokenBudget
 	if budget <= 0 {
 		budget = 8000
@@ -209,15 +208,13 @@ func buildSeedRooms(defaults Defaults) []*RoomRecord {
 		cooldown = 3000
 	}
 
-	lucas := protocol.UserProfile{ID: "usr_lucas", Name: "Lucas", Handle: "lucas", AvatarColor: "#1D4ED8", RoleLabel: "Organizer"}
-	sarah := protocol.UserProfile{ID: "usr_sarah", Name: "Sarah", Handle: "sarah", AvatarColor: "#0F766E", RoleLabel: "Member"}
-	maya := protocol.UserProfile{ID: "usr_maya", Name: "Maya", Handle: "maya", AvatarColor: "#B45309", RoleLabel: "Member"}
+	me := protocol.UserProfile{ID: "usr_me", Name: "Moi", Handle: "moi", AvatarColor: "#1D4ED8", RoleLabel: "Owner"}
 
-	return []*RoomRecord{
-		{
-			ID:                    "room_lisbon",
-			Name:                  "Weekend Trip: Lisbon",
-			Description:           "Group room for planning trips and coordinating personal agents.",
+	newEmptyRoom := func(id, name, desc string, limit int) *RoomRecord {
+		return &RoomRecord{
+			ID:                    id,
+			Name:                  name,
+			Description:           desc,
 			DefaultApprovalMode:   protocol.ApprovalApprove,
 			UserApprovalOverrides: map[string]protocol.ApprovalMode{},
 			DispatcherPolicy: protocol.DispatcherPolicy{
@@ -227,86 +224,22 @@ func buildSeedRooms(defaults Defaults) []*RoomRecord {
 				MaxOutputChars:   900,
 			},
 			TokenBudget: protocol.RoomTokenBudget{
-				LimitTokens: budget,
+				LimitTokens: limit,
 			},
-			Members: []protocol.UserProfile{lucas, sarah, maya},
-			Agents: []*AgentRecord{
-				{
-					ID:          "agt_lucas_scout",
-					OwnerID:     "usr_lucas",
-					OwnerName:   "Lucas",
-					Name:        "Lucas's Budget Scout",
-					Handle:      "lucas-scout",
-					Specialty:   "Transport fares, group budget splits, and cost comparisons",
-					AdapterType: protocol.AdapterDemo,
-					Enabled:     true,
-					CreatedAt:   now.Add(-time.Hour).Format(time.RFC3339),
-				},
-				{
-					ID:          "agt_sarah_planner",
-					OwnerID:     "usr_sarah",
-					OwnerName:   "Sarah",
-					Name:        "Sarah's Itinerary Agent",
-					Handle:      "sarah-planner",
-					Specialty:   "Neighborhood routes, food picks, and timing logistics",
-					AdapterType: protocol.AdapterDemo,
-					Enabled:     true,
-					CreatedAt:   now.Add(-55 * time.Minute).Format(time.RFC3339),
-				},
-			},
-			// Rooms start completely empty with zero seeded starter messages.
+			Members:             []protocol.UserProfile{me},
+			Agents:              []*AgentRecord{},
 			Messages:            []protocol.RoomMessage{},
 			Tasks:               []*AgentTaskRecord{},
 			RecentPrompts:       []RecentPromptEntry{},
 			SynthesizedBatches:  []string{},
 			SpeakingTokenLeases: map[string]string{},
-		},
-		{
-			ID:                    "room_study",
-			Name:                  "Study Group: Bio 101",
-			Description:           "Exam prep room for collaborative notes and study agents.",
-			DefaultApprovalMode:   protocol.ApprovalApprove,
-			UserApprovalOverrides: map[string]protocol.ApprovalMode{"usr_sarah": protocol.ApprovalEdit},
-			DispatcherPolicy: protocol.DispatcherPolicy{
-				MaxAgentsPerTask: maxAgents,
-				CooldownMs:       cooldown,
-				DedupeWindowMs:   5000,
-				MaxOutputChars:   900,
-			},
-			TokenBudget: protocol.RoomTokenBudget{
-				LimitTokens: 6000,
-			},
-			Members: []protocol.UserProfile{lucas, sarah},
-			Agents: []*AgentRecord{
-				{
-					ID:          "agt_lucas_flash",
-					OwnerID:     "usr_lucas",
-					OwnerName:   "Lucas",
-					Name:        "Lucas's Flashcard Bot",
-					Handle:      "lucas-flash",
-					Specialty:   "Active recall quizzes and concise definitions",
-					AdapterType: protocol.AdapterDemo,
-					Enabled:     true,
-					CreatedAt:   now.Add(-2 * time.Hour).Format(time.RFC3339),
-				},
-				{
-					ID:          "agt_sarah_digest",
-					OwnerID:     "usr_sarah",
-					OwnerName:   "Sarah",
-					Name:        "Sarah's Paper Digest",
-					Handle:      "sarah-digest",
-					Specialty:   "Cellular respiration & enzyme kinetics summaries",
-					AdapterType: protocol.AdapterDemo,
-					Enabled:     true,
-					CreatedAt:   now.Add(-110 * time.Minute).Format(time.RFC3339),
-				},
-			},
-			Messages:            []protocol.RoomMessage{},
-			Tasks:               []*AgentTaskRecord{},
-			RecentPrompts:       []RecentPromptEntry{},
-			SynthesizedBatches:  []string{},
-			SpeakingTokenLeases: map[string]string{},
-		},
+		}
+	}
+
+	return []*RoomRecord{
+		newEmptyRoom("room_general", "Général", "", budget),
+		newEmptyRoom("room_lisbon", "Week-end à Lisbonne", "", budget),
+		newEmptyRoom("room_study", "Révisions", "", 6000),
 	}
 }
 
@@ -405,6 +338,55 @@ func (s *LoobyStore) ListRoomsLocked() []*RoomRecord {
 func (s *LoobyStore) GetRoomLocked(roomID string) (*RoomRecord, bool) {
 	r, ok := s.rooms[roomID]
 	return r, ok
+}
+
+func (s *LoobyStore) CreateRoom(name string) (*RoomRecord, error) {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" {
+		return nil, errors.New("room name is required")
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	budget := s.defaults.TokenBudget
+	if budget <= 0 {
+		budget = 8000
+	}
+	maxAgents := s.defaults.MaxAgentsPerTask
+	if maxAgents <= 0 {
+		maxAgents = 3
+	}
+	cooldown := s.defaults.CooldownMs
+	if cooldown < 0 {
+		cooldown = 3000
+	}
+
+	me := protocol.UserProfile{ID: "usr_me", Name: "Moi", Handle: "moi", AvatarColor: "#1D4ED8", RoleLabel: "Owner"}
+	room := &RoomRecord{
+		ID:                    "room_" + RandomHex(4),
+		Name:                  trimmed,
+		DefaultApprovalMode:   protocol.ApprovalApprove,
+		UserApprovalOverrides: map[string]protocol.ApprovalMode{},
+		DispatcherPolicy: protocol.DispatcherPolicy{
+			MaxAgentsPerTask: maxAgents,
+			CooldownMs:       cooldown,
+			DedupeWindowMs:   5000,
+			MaxOutputChars:   900,
+		},
+		TokenBudget:         protocol.RoomTokenBudget{LimitTokens: budget},
+		Members:             []protocol.UserProfile{me},
+		Agents:              []*AgentRecord{},
+		Messages:            []protocol.RoomMessage{},
+		Tasks:               []*AgentTaskRecord{},
+		RecentPrompts:       []RecentPromptEntry{},
+		SynthesizedBatches:  []string{},
+		SpeakingTokenLeases: map[string]string{},
+	}
+	s.rooms[room.ID] = room
+	s.roomOrder = append(s.roomOrder, room.ID)
+	s.persistLocked()
+	return room, nil
 }
 
 func (s *LoobyStore) UpsertAgent(roomID string, input protocol.UpsertAgentInput) (*AgentRecord, *RoomRecord, error) {

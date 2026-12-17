@@ -203,7 +203,7 @@ func PlanDispatch(room *store.RoomRecord, triggerMessage protocol.RoomMessage, n
 		return DispatchPlan{
 			OK:     false,
 			Code:   "NO_AGENTS",
-			Reason: "No enabled agents in this room. Connect an agent first.",
+			Reason: "Aucun agent connecté dans ce salon. Ajoute un agent dans Paramètres → Mes agents.",
 		}
 	}
 

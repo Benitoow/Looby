@@ -30,8 +30,28 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+export interface LocalModelInfo {
+  provider: string;
+  baseUrl: string;
+  modelId: string;
+  label: string;
+}
+
+export interface LocalModelsResponse {
+  hasSharedEngine: boolean;
+  localModels: LocalModelInfo[];
+}
+
 export const api = {
   listRooms: () => requestJson<RoomSummary[]>('/api/rooms'),
+
+  createRoom: (name: string) =>
+    requestJson<RoomView>('/api/rooms', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+
+  getLocalModels: () => requestJson<LocalModelsResponse>('/api/local-models'),
 
   getRoom: (roomId: string, viewerId: string) =>
     requestJson<RoomView>(`/api/rooms/${encodeURIComponent(roomId)}?viewerId=${encodeURIComponent(viewerId)}`),

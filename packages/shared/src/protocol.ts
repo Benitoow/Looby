@@ -8,7 +8,15 @@ export type ApprovalMode = z.infer<typeof ApprovalModeSchema>;
 export const RiskLevelSchema = z.enum(['low', 'medium', 'high']);
 export type RiskLevel = z.infer<typeof RiskLevelSchema>;
 
-export const AgentAdapterTypeSchema = z.enum(['demo', 'opencode', 'openrouter', 'openai', 'webhook']);
+export const AgentAdapterTypeSchema = z.enum([
+  'custom_gpt',
+  'local',
+  'demo',
+  'opencode',
+  'openrouter',
+  'openai',
+  'webhook',
+]);
 export type AgentAdapterType = z.infer<typeof AgentAdapterTypeSchema>;
 
 export const TaskStatusSchema = z.enum([

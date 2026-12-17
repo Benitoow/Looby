@@ -48,7 +48,7 @@ func (h *WsHub) HandleWS(s *store.LoobyStore) http.HandlerFunc {
 
 		roomID := r.URL.Query().Get("roomId")
 		if roomID == "" {
-			roomID = "room_lisbon"
+			roomID = "room_general"
 		}
 		viewerID := r.URL.Query().Get("viewerId")
 

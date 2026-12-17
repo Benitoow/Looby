@@ -9,17 +9,17 @@ import (
 	"github.com/Benitoow/Looby/internal/store"
 )
 
-func makeTask(ownerID string, risk protocol.RiskLevel) *store.AgentTaskRecord {
+func makeTask(ownerID, agentID string, risk protocol.RiskLevel) *store.AgentTaskRecord {
 	now := time.Now().UTC().Format(time.RFC3339)
 	return &store.AgentTaskRecord{
 		AgentTaskPublic: protocol.AgentTaskPublic{
 			TaskID:              "tsk_air_1",
 			BatchID:             "bat_air_1",
-			RoomID:              "room_lisbon",
-			AgentID:             "agt_sarah_planner",
-			AgentName:           "Sarah's Itinerary Agent",
+			RoomID:              "room_general",
+			AgentID:             agentID,
+			AgentName:           "My Agent",
 			OwnerID:             ownerID,
-			OwnerName:           "Sarah",
+			OwnerName:           "Moi",
 			Status:              protocol.StatusRunning,
 			RiskLevel:           risk,
 			ApprovalModeApplied: protocol.ApprovalApprove,
@@ -33,37 +33,45 @@ func makeTask(ownerID string, risk protocol.RiskLevel) *store.AgentTaskRecord {
 
 func TestAirlock_ZeroLeakApproveEditAndYOLO(t *testing.T) {
 	s := store.NewStore(store.Defaults{TokenBudget: 500})
-	room, _ := s.GetRoomLocked("room_lisbon")
-	agent := room.Agents[1] // Sarah's agent
+	agent, room, err := s.UpsertAgent("room_general", protocol.UpsertAgentInput{
+		OwnerID:     "usr_me",
+		Name:        "My Agent",
+		Handle:      "my-agent",
+		Specialty:   "Helper",
+		AdapterType: protocol.AdapterDemo,
+	})
+	if err != nil {
+		t.Fatalf("upsert agent: %v", err)
+	}
 
-	task := makeTask("usr_sarah", protocol.RiskLow)
+	task := makeTask("usr_me", agent.ID, protocol.RiskLow)
 	room.Tasks = append(room.Tasks, task)
 
-	EvaluateAgentOutput(room, agent, task, "Contact sarah@gmail.com for tickets.", 200, nil)
+	EvaluateAgentOutput(room, agent, task, "Contact alice@gmail.com for tickets.", 200, nil)
 	if task.Status != protocol.StatusAwaitingApproval {
 		t.Fatalf("expected awaiting_approval, got %s", task.Status)
 	}
-	if task.SanitizedOutput == nil || strings.Contains(*task.SanitizedOutput, "sarah@gmail.com") {
+	if task.SanitizedOutput == nil || strings.Contains(*task.SanitizedOutput, "alice@gmail.com") {
 		t.Fatalf("expected email redacted in sanitized output")
 	}
 
 	// Zero-Leak projection check
-	sarahView := store.ProjectRoomForViewer(room, "usr_sarah")
-	lucasView := store.ProjectRoomForViewer(room, "usr_lucas")
-	if sarahView.Tasks[0].SanitizedOutput == nil {
+	ownerView := store.ProjectRoomForViewer(room, "usr_me")
+	otherView := store.ProjectRoomForViewer(room, "usr_other")
+	if ownerView.Tasks[0].SanitizedOutput == nil {
 		t.Fatalf("owner should see sanitized draft")
 	}
-	if lucasView.Tasks[0].SanitizedOutput != nil {
+	if otherView.Tasks[0].SanitizedOutput != nil {
 		t.Fatalf("non-owner MUST NOT see unapproved draft")
 	}
 
 	// Non-owner decision rejected
-	if _, err := ApplyOwnerDecision(room, task.TaskID, "usr_lucas", "approve", ""); err == nil {
+	if _, err := ApplyOwnerDecision(room, task.TaskID, "usr_other", "approve", ""); err == nil {
 		t.Fatalf("expected non-owner approval to fail")
 	}
 
 	// Owner edit re-sanitizes secrets
-	edited, err := ApplyOwnerDecision(room, task.TaskID, "usr_sarah", "edit", "Use oc_sk_1234567890abcdef_testkey")
+	edited, err := ApplyOwnerDecision(room, task.TaskID, "usr_me", "edit", "Use oc_sk_1234567890abcdef_testkey")
 	if err != nil {
 		t.Fatalf("expected edit to succeed: %v", err)
 	}
@@ -71,16 +79,16 @@ func TestAirlock_ZeroLeakApproveEditAndYOLO(t *testing.T) {
 		t.Fatalf("expected edited secret to be redacted, got: %v", edited.SanitizedOutput)
 	}
 
-	// YOLO: clean low-risk auto-approves; high-risk or secret downgrades
+	// YOLO: clean low-risk auto-approves; secret leak downgrades
 	room.DefaultApprovalMode = protocol.ApprovalYOLO
-	cleanTask := makeTask("usr_sarah", protocol.RiskLow)
+	cleanTask := makeTask("usr_me", agent.ID, protocol.RiskLow)
 	cleanTask.TaskID = "tsk_yolo_clean"
 	EvaluateAgentOutput(room, agent, cleanTask, "Train departs at 17:15.", 100, nil)
 	if cleanTask.Status != protocol.StatusYOLOApproved || cleanTask.DowngradedFromYOLO {
 		t.Fatalf("expected clean low-risk YOLO auto-approval, got %s", cleanTask.Status)
 	}
 
-	leakyTask := makeTask("usr_sarah", protocol.RiskLow)
+	leakyTask := makeTask("usr_me", agent.ID, protocol.RiskLow)
 	leakyTask.TaskID = "tsk_yolo_leak"
 	EvaluateAgentOutput(room, agent, leakyTask, "Key: sk-proj-1234567890abcdef123456", 250, nil)
 	if leakyTask.Status != protocol.StatusAwaitingApproval || !leakyTask.DowngradedFromYOLO {

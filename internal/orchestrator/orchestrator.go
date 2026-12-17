@@ -23,28 +23,33 @@ type Events struct {
 }
 
 type Orchestrator struct {
-	store         *store.LoobyStore
-	publicBaseURL string
-	demoAdapter   *adapters.DemoAdapter
-	openaiAdapter *adapters.OpenAICompatAdapter
-	webhookAdapter *adapters.WebhookAdapter
-	events        Events
+	store            *store.LoobyStore
+	publicBaseURL    string
+	demoAdapter      *adapters.DemoAdapter
+	openaiAdapter    *adapters.OpenAICompatAdapter
+	customGPTAdapter *adapters.CustomGPTAdapter
+	webhookAdapter   *adapters.WebhookAdapter
+	events           Events
 }
 
 func NewOrchestrator(s *store.LoobyStore, publicBaseURL string, demoDelay time.Duration, events Events) *Orchestrator {
+	openai := &adapters.OpenAICompatAdapter{}
 	return &Orchestrator{
-		store:          s,
-		publicBaseURL:  strings.TrimRight(publicBaseURL, "/"),
-		demoAdapter:    &adapters.DemoAdapter{Delay: demoDelay},
-		openaiAdapter:  &adapters.OpenAICompatAdapter{},
-		webhookAdapter: &adapters.WebhookAdapter{},
-		events:         events,
+		store:            s,
+		publicBaseURL:    strings.TrimRight(publicBaseURL, "/"),
+		demoAdapter:      &adapters.DemoAdapter{Delay: demoDelay},
+		openaiAdapter:    openai,
+		customGPTAdapter: &adapters.CustomGPTAdapter{OpenAI: openai},
+		webhookAdapter:   &adapters.WebhookAdapter{},
+		events:           events,
 	}
 }
 
 func (o *Orchestrator) AdapterFor(agent *store.AgentRecord) adapters.Adapter {
 	switch agent.AdapterType {
-	case protocol.AdapterOpenCode, protocol.AdapterOpenRouter, protocol.AdapterOpenAI:
+	case protocol.AdapterCustomGPT:
+		return o.customGPTAdapter
+	case protocol.AdapterLocal, protocol.AdapterOpenCode, protocol.AdapterOpenRouter, protocol.AdapterOpenAI:
 		return o.openaiAdapter
 	case protocol.AdapterWebhook:
 		return o.webhookAdapter

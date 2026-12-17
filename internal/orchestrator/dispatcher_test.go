@@ -8,11 +8,39 @@ import (
 	"github.com/Benitoow/Looby/internal/store"
 )
 
-func TestDispatcher_PassiveOnNormalMessages(t *testing.T) {
+func seedTestAgents(t *testing.T, s *store.LoobyStore, roomID string) {
+	t.Helper()
+	if _, _, err := s.UpsertAgent(roomID, protocol.UpsertAgentInput{
+		OwnerID:     "usr_me",
+		Name:        "Agent A",
+		Handle:      "agent-a",
+		Specialty:   "Budget",
+		AdapterType: protocol.AdapterDemo,
+	}); err != nil {
+		t.Fatalf("seed agent A: %v", err)
+	}
+	if _, _, err := s.UpsertAgent(roomID, protocol.UpsertAgentInput{
+		OwnerID:     "usr_me",
+		Name:        "Agent B",
+		Handle:      "agent-b",
+		Specialty:   "Itinerary",
+		AdapterType: protocol.AdapterDemo,
+	}); err != nil {
+		t.Fatalf("seed agent B: %v", err)
+	}
+}
+
+func TestDispatcher_RoomsStartEmptyWithZeroAgentsAndPassiveOnNormalMessages(t *testing.T) {
 	s := store.NewStore(store.Defaults{})
-	room, _ := s.GetRoomLocked("room_lisbon")
+	room, ok := s.GetRoomLocked("room_general")
+	if !ok {
+		t.Fatalf("expected room_general to exist")
+	}
 	if len(room.Messages) != 0 {
-		t.Fatalf("expected rooms to start with zero seeded messages, got %d", len(room.Messages))
+		t.Fatalf("expected 0 seeded messages, got %d", len(room.Messages))
+	}
+	if len(room.Agents) != 0 {
+		t.Fatalf("expected 0 seeded fake agents, got %d", len(room.Agents))
 	}
 	if ParseOrchestratorTrigger("Hey everyone, 5pm works for me.", room.Agents) != nil {
 		t.Fatalf("expected normal human message not to trigger orchestrator")
@@ -21,7 +49,8 @@ func TestDispatcher_PassiveOnNormalMessages(t *testing.T) {
 
 func TestDispatcher_CapCooldownDedupeAndSpeakingToken(t *testing.T) {
 	s := store.NewStore(store.Defaults{CooldownMs: 5000, MaxAgentsPerTask: 2})
-	room, _ := s.GetRoomLocked("room_lisbon")
+	seedTestAgents(t, s, "room_general")
+	room, _ := s.GetRoomLocked("room_general")
 	room.DispatcherPolicy.DedupeWindowMs = 5000
 
 	now := time.Now().UnixMilli()
@@ -29,8 +58,8 @@ func TestDispatcher_CapCooldownDedupeAndSpeakingToken(t *testing.T) {
 		ID:         "msg_1",
 		RoomID:     room.ID,
 		Kind:       "human",
-		AuthorID:   "usr_lucas",
-		AuthorName: "Lucas",
+		AuthorID:   "usr_me",
+		AuthorName: "Moi",
 		Content:    "@looby compare train vs flight",
 		CreatedAt:  time.Now().UTC().Format(time.RFC3339),
 	}
@@ -65,7 +94,8 @@ func TestDispatcher_CapCooldownDedupeAndSpeakingToken(t *testing.T) {
 
 func TestDispatcher_BudgetPaused(t *testing.T) {
 	s := store.NewStore(store.Defaults{TokenBudget: 500})
-	room, _ := s.GetRoomLocked("room_lisbon")
+	seedTestAgents(t, s, "room_general")
+	room, _ := s.GetRoomLocked("room_general")
 	room.TokenBudget.UsedTokens = 500
 	room.TokenBudget.Paused = true
 
@@ -73,8 +103,8 @@ func TestDispatcher_BudgetPaused(t *testing.T) {
 		ID:         "msg_b",
 		RoomID:     room.ID,
 		Kind:       "human",
-		AuthorID:   "usr_lucas",
-		AuthorName: "Lucas",
+		AuthorID:   "usr_me",
+		AuthorName: "Moi",
 		Content:    "@looby plan dinner",
 		CreatedAt:  time.Now().UTC().Format(time.RFC3339),
 	}, time.Now().UnixMilli(), "")

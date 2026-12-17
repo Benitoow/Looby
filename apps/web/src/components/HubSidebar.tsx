@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Plus, Settings2 } from 'lucide-react';
-import type { AgentPassportPublic, AgentTaskPublic, ApprovalMode, RoomView, UserProfile } from '@looby/shared';
-import { localizeAgentName, type Locale, type Translations } from '../lib/i18n.js';
+import type { AgentTaskPublic, RoomView } from '@looby/shared';
+import type { Locale, Translations } from '../lib/i18n.js';
 import { TokenBudgetMeter } from './TokenBudgetMeter.js';
 
 interface HubSidebarProps {
@@ -9,17 +8,8 @@ interface HubSidebarProps {
   t: Translations;
   wsConnected: boolean;
   room: RoomView;
-  activeUser: UserProfile;
-  onUpdatePolicy: (patch: {
-    defaultApprovalMode?: ApprovalMode;
-    userId?: string;
-    userApprovalMode?: ApprovalMode | null;
-    tokenBudgetLimit?: number;
-    resetBudget?: boolean;
-    maxAgentsPerTask?: number;
-  }) => Promise<void>;
-  onAddAgent: () => void;
-  onEditAgent: (agent: AgentPassportPublic) => void;
+  onIncreaseBudget: (delta: number) => Promise<void>;
+  onOpenAgentSettings: () => void;
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -51,17 +41,13 @@ export function HubSidebar({
   t,
   wsConnected,
   room,
-  activeUser,
-  onUpdatePolicy,
-  onAddAgent,
-  onEditAgent,
+  onIncreaseBudget,
+  onOpenAgentSettings,
 }: HubSidebarProps) {
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
 
   const orderedTasks = [...room.tasks].reverse();
   const activeAgentCount = room.agents.filter((a) => a.enabled).length;
-  const effectiveUserMode: ApprovalMode =
-    room.userApprovalOverrides[activeUser.id] ?? room.defaultApprovalMode;
 
   return (
     <aside className="flex h-full flex-col overflow-y-auto border-l border-[#ECECE7] bg-[#F7F7F4] px-6 py-6">
@@ -76,16 +62,28 @@ export function HubSidebar({
         </span>
       </div>
 
-      {/* Section 1: Live Spoke Activity */}
+      {/* Live Spoke Activity */}
       <section className="mt-5">
         {orderedTasks.length === 0 ? (
-          <p className="text-[13px] leading-relaxed text-[#71717A]">{t.hubEmptyState}</p>
+          <div className="space-y-2">
+            <p className="text-[13px] leading-relaxed text-[#71717A]">
+              {activeAgentCount === 0 ? t.hubNoAgentsState : t.hubEmptyState}
+            </p>
+            {activeAgentCount === 0 && (
+              <button
+                type="button"
+                onClick={onOpenAgentSettings}
+                className="text-xs font-medium text-[#1D4ED8] hover:underline"
+              >
+                {t.hubConfigureAgentsLink}
+              </button>
+            )}
+          </div>
         ) : (
           <ul className="divide-y divide-[#EAEAE4]">
             {orderedTasks.map((task) => (
               <TaskRow
                 key={task.taskId}
-                locale={locale}
                 t={t}
                 task={task}
                 expanded={expandedTaskId === task.taskId}
@@ -98,102 +96,25 @@ export function HubSidebar({
         )}
       </section>
 
-      {/* Section 2: Group Token Budget */}
+      {/* Group Token Budget */}
       <div className="mt-7 border-t border-[#E8E8E2] pt-6">
         <TokenBudgetMeter
           locale={locale}
           t={t}
           budget={room.tokenBudget}
-          onIncreaseLimit={(delta) =>
-            void onUpdatePolicy({ tokenBudgetLimit: room.tokenBudget.limitTokens + delta })
-          }
+          onIncreaseLimit={(delta) => void onIncreaseBudget(delta)}
         />
       </div>
-
-      {/* Section 3: Personal Airlock Approval Mode */}
-      <section className="mt-7 border-t border-[#E8E8E2] pt-6">
-        <h3 className="text-xs font-semibold text-[#18181B]">{t.hubValidationTitle(activeUser.name)}</h3>
-        <div className="mt-2.5 grid grid-cols-3 gap-1 rounded-xl bg-[#ECECE6] p-1">
-          {(['approve', 'edit', 'yolo'] as ApprovalMode[]).map((mode) => {
-            const active = effectiveUserMode === mode;
-            return (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => void onUpdatePolicy({ userId: activeUser.id, userApprovalMode: mode })}
-                className={`rounded-lg py-1.5 text-xs font-medium transition ${
-                  active
-                    ? 'bg-white text-[#18181B] shadow-2xs'
-                    : 'text-[#52525B] hover:text-[#18181B]'
-                }`}
-              >
-                {t.hubModes[mode]}
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-2 text-xs leading-relaxed text-[#71717A]">
-          {t.hubModeDescriptions[effectiveUserMode]}
-        </p>
-      </section>
-
-      {/* Section 4: Connected Agents */}
-      <section className="mt-7 border-t border-[#E8E8E2] pt-6">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold text-[#18181B]">{t.hubConnectedAgents}</h3>
-          <button
-            type="button"
-            onClick={onAddAgent}
-            className="inline-flex items-center gap-1 text-xs font-medium text-[#1D4ED8] hover:underline"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {t.hubAddAgent}
-          </button>
-        </div>
-
-        <ul className="mt-2.5 space-y-1.5">
-          {room.agents.map((agent) => (
-            <li key={agent.id} className="flex items-center justify-between gap-2 py-1 text-xs">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      agent.enabled ? 'bg-[#0F766E]' : 'bg-[#A1A1AA]'
-                    }`}
-                  />
-                  <span className="truncate font-medium text-[#18181B]">
-                    {localizeAgentName(locale, agent.id, agent.name)}
-                  </span>
-                </div>
-                <span className="block truncate pl-3 text-[11px] text-[#71717A]">
-                  @{agent.handle} · {agent.adapterType}
-                  {agent.modelName ? ` · ${agent.modelName}` : ''}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => onEditAgent(agent)}
-                aria-label={agent.name}
-                className="rounded-md p-1 text-[#71717A] hover:bg-[#EAEAE4] hover:text-[#18181B]"
-              >
-                <Settings2 className="h-3.5 w-3.5" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
     </aside>
   );
 }
 
 function TaskRow({
-  locale,
   t,
   task,
   expanded,
   onToggle,
 }: {
-  locale: Locale;
   t: Translations;
   task: AgentTaskPublic;
   expanded: boolean;
@@ -202,13 +123,12 @@ function TaskRow({
   const statusText = t.statusLabel(task.status, task.ownerName);
   const statusColor = STATUS_STYLE[task.status] ?? 'text-[#71717A]';
   const dotColor = STATUS_DOT[task.status] ?? 'bg-[#A1A1AA]';
-  const displayName = localizeAgentName(locale, task.agentId, task.agentName);
   const redactedTotal = task.redactions.reduce((acc, r) => acc + r.count, 0);
 
   return (
     <li className="py-3 first:pt-0 last:pb-0">
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[13px] font-medium text-[#18181B]">{displayName}</span>
+        <span className="truncate text-[13px] font-medium text-[#18181B]">{task.agentName}</span>
         <span className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${statusColor}`}>
           <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
           {statusText}

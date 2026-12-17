@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Lock, Pencil, ShieldAlert, X } from 'lucide-react';
 import { sanitizeOutputs, type AgentTaskPublic } from '@looby/shared';
-import { localizeAgentName, type Locale, type Translations } from '../lib/i18n.js';
+import type { Locale, Translations } from '../lib/i18n.js';
 
 interface AirlockInlineCardProps {
   locale: Locale;
@@ -10,7 +10,7 @@ interface AirlockInlineCardProps {
   onDecide: (taskId: string, decision: 'approve' | 'edit' | 'block', editedText?: string) => Promise<void>;
 }
 
-export function AirlockInlineCard({ locale, t, task, onDecide }: AirlockInlineCardProps) {
+export function AirlockInlineCard({ t, task, onDecide }: AirlockInlineCardProps) {
   const isEditMode = task.approvalModeApplied === 'edit';
   const [editing, setEditing] = useState(isEditMode);
   const [draftText, setDraftText] = useState(task.sanitizedOutput ?? '');
@@ -24,7 +24,7 @@ export function AirlockInlineCard({ locale, t, task, onDecide }: AirlockInlineCa
   }, [task.sanitizedOutput, dirty]);
 
   const livePreviewSanitized = useMemo(() => sanitizeOutputs(draftText), [draftText]);
-  const agentDisplayName = localizeAgentName(locale, task.agentId, task.agentName);
+  const agentDisplayName = task.agentName;
 
   const redactedSummary = task.redactions
     .map((item) => `${t.redactionLabel(item.category)} ×${item.count}`)

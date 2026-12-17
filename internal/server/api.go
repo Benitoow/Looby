@@ -155,6 +155,31 @@ func NewApp(cfg Config) *App {
 		})
 	})
 
+	mux.HandleFunc("GET /api/local-models", func(w http.ResponseWriter, r *http.Request) {
+		models := adapters.DetectLocalModels(r.Context())
+		hasShared := strings.TrimSpace(os.Getenv("LOOBY_SHARED_API_KEY")) != "" || strings.TrimSpace(os.Getenv("OPENCODE_API_KEY")) != ""
+		writeJSON(w, http.StatusOK, map[string]any{
+			"hasSharedEngine": hasShared,
+			"localModels":     models,
+		})
+	})
+
+	mux.HandleFunc("POST /api/rooms", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Name string `json:"name"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid room JSON"})
+			return
+		}
+		room, err := s.CreateRoom(body.Name)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, store.ProjectRoomForViewer(room, "usr_me"))
+	})
+
 	mux.HandleFunc("GET /api/rooms", func(w http.ResponseWriter, _ *http.Request) {
 		s.RLock()
 		rooms := s.ListRoomsLocked()

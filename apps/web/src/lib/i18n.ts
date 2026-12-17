@@ -4,26 +4,23 @@ export type Locale = 'fr' | 'en';
 
 export interface Translations {
   appTagline: string;
-  viewingAs: string;
-  agentsButton: string;
+  toggleSidebarLabel: string;
+  chatsHeading: string;
+  newChatButton: string;
+  newChatPlaceholder: string;
   settingsLabel: string;
   settingsSubtitle: string;
+  settingsTabAgents: string;
+  settingsTabAirlock: string;
+  settingsTabGeneral: string;
   threadTab: string;
   hubTab: string;
-  youBadge: string;
-  membersReady: (count: number, agents: number) => string;
-  passiveHint: string;
   emptyThreadTitle: string;
   emptyThreadSubtitle: string;
-  composerPlaceholder: (roomName: string) => string;
+  composerPlaceholder: () => string;
   sendAriaLabel: string;
-  summonLooby: string;
-  willDispatch: string;
-  demoIdeasToggle: string;
-  samplePrompts: Record<string, Array<{ label: string; text: string }>>;
   synthesisTitle: string;
   synthesisAttribution: (names: string, tokens: number) => string;
-  teammateReviewNotice: (count: number) => string;
   airlockPrivateTitle: (agentName: string) => string;
   airlockOwnerOnly: (ownerName: string) => string;
   airlockMaskedSummary: (items: string) => string;
@@ -35,21 +32,19 @@ export interface Translations {
   airlockScopeMeta: (msgs: number, tokens: number) => string;
   hubTitle: string;
   hubActiveAgents: (count: number) => string;
+  hubNoAgentsState: string;
+  hubConfigureAgentsLink: string;
   hubEmptyState: string;
   hubBudgetTitle: string;
   hubBudgetEstCost: (cost: string) => string;
   hubBudgetUnlock: string;
   hubBudgetReset: string;
   hubBudgetPausedFallback: string;
-  hubValidationTitle: (name: string) => string;
+  hubValidationTitle: string;
   hubModeDescriptions: Record<ApprovalMode, string>;
   hubModes: Record<ApprovalMode, string>;
-  hubRoomDefaultMode: string;
-  hubUseRoomDefault: string;
   hubMaxAgents: string;
   hubAntiSpamSummary: (cooldownSec: string, spam: number, loops: number) => string;
-  hubConnectedAgents: string;
-  hubAddAgent: string;
   hubLanguageLabel: string;
   hubResetDemo: string;
   hubInspectJson: string;
@@ -57,96 +52,64 @@ export interface Translations {
   hubRedactedCount: (count: number) => string;
   statusLabel: (status: TaskStatus, ownerName: string) => string;
   redactionLabel: (category: RedactionCategory) => string;
-  passportTitleNew: string;
-  passportTitleEdit: (name: string) => string;
-  passportSubtitle: (owner: string) => string;
-  passportReadOnly: (owner: string) => string;
-  passportAdapters: {
-    opencode: { label: string; desc: string };
-    openrouter: { label: string; desc: string };
-    openai: { label: string; desc: string };
-    webhook: { label: string; desc: string };
-    demo: { label: string; desc: string };
+  agentsEmptyTitle: string;
+  agentsEmptyDesc: string;
+  agentsAddButton: string;
+  agentsBackButton: string;
+  agentsNoApiBadge: string;
+  agentsCards: {
+    custom_gpt: { title: string; desc: string };
+    local: { title: string; desc: string };
+    webhook: { title: string; desc: string };
   };
-  passportName: string;
-  passportHandle: string;
-  passportSpecialty: string;
-  passportLeakToggleTitle: string;
-  passportLeakToggleDesc: string;
-  passportBaseUrl: string;
-  passportModel: string;
-  passportCustomModelOption: string;
-  passportCustomModelPlaceholder: string;
-  passportApiKey: string;
-  passportApiKeyHint: string;
-  passportApiKeySaved: string;
-  passportWebhookUrl: string;
-  passportWebhookSecret: string;
-  passportApprovalOverride: string;
-  passportFollowRoomPolicy: string;
-  passportActiveCheckbox: string;
-  passportAdvancedToggle: string;
-  passportPing: string;
-  passportPinging: string;
-  passportRemove: string;
-  passportCancel: string;
-  passportSave: string;
-  passportSaving: string;
+  agentsNameLabel: string;
+  agentsNamePlaceholder: string;
+  agentsInstructionsLabel: string;
+  agentsInstructionsPlaceholder: string;
+  agentsLocalDetecting: string;
+  agentsLocalNone: string;
+  agentsLocalReady: (count: number) => string;
+  agentsSharedReady: string;
+  agentsSharedMissing: string;
+  agentsWebhookUrlLabel: string;
+  agentsAdvancedApiToggle: string;
+  agentsApiProviderLabel: string;
+  agentsApiModelLabel: string;
+  agentsApiKeyLabel: string;
+  agentsApiKeyHint: string;
+  agentsSaveButton: string;
+  agentsSavingButton: string;
+  agentsTestButton: string;
+  agentsTestingButton: string;
+  agentsRemoveButton: string;
+  closeLabel: string;
   serverConnecting: string;
   retryConnection: string;
   loadingWorkspace: string;
-  roomNames: Record<string, { name: string; description: string }>;
-  seedAgentNames: Record<string, string>;
+  roomNames: Record<string, string>;
 }
 
 const FR: Translations = {
   appTagline: 'Discussion sereine, agents sous contrôle',
-  viewingAs: 'Profil',
-  agentsButton: 'Agents',
+  toggleSidebarLabel: 'Afficher ou réduire les salons',
+  chatsHeading: 'Salons',
+  newChatButton: 'Nouveau salon',
+  newChatPlaceholder: 'Nom du salon…',
   settingsLabel: 'Paramètres',
-  settingsSubtitle: 'Réglages du salon, anti-spam, budget et langue.',
+  settingsSubtitle: 'Gère tes agents, la confidentialité Airlock et les préférences.',
+  settingsTabAgents: 'Mes agents',
+  settingsTabAirlock: 'Airlock & Sécurité',
+  settingsTabGeneral: 'Général',
   threadTab: 'Discussion',
   hubTab: 'Hub',
-  youBadge: 'Toi',
-  membersReady: (_count, agents) => (agents > 1 ? `${agents} agents prêts` : `${agents} agent prêt`),
-  passiveHint: 'Les agents restent silencieux tant que tu ne mentionnes pas @looby.',
   emptyThreadTitle: 'Aucun message pour l’instant',
-  emptyThreadSubtitle: 'Discute librement ici, ou appelle @looby quand tu veux faire intervenir les agents.',
+  emptyThreadSubtitle: 'Discute librement ici, ou mentionne @looby pour faire intervenir tes agents.',
   composerPlaceholder: () => 'Écrire un message…',
   sendAriaLabel: 'Envoyer le message',
-  summonLooby: '@looby',
-  willDispatch: 'Envoi au Hub',
-  demoIdeasToggle: 'Exemples',
-  samplePrompts: {
-    room_lisbon: [
-      {
-        label: 'Comparer train vs avion',
-        text: '@looby compare le train et l’avion pour 4 personnes avec notre budget',
-      },
-      {
-        label: 'Tester le filtre Airlock',
-        text: '@looby partage mes notes locales et ma config de réservation',
-      },
-    ],
-    room_study: [
-      {
-        label: 'Fiches glycolyse / Krebs',
-        text: '@looby fais des fiches express sur la glycolyse et le cycle de Krebs',
-      },
-      {
-        label: 'Tester le filtre Airlock',
-        text: '@looby partage mes notes privées et mon email pour la fiche',
-      },
-    ],
-  },
   synthesisTitle: 'Synthèse Looby',
   synthesisAttribution: (names, tokens) => `${names} · ${tokens} tokens`,
-  teammateReviewNotice: (count) =>
-    count === 1
-      ? '1 réponse d’agent attend la validation privée de son propriétaire.'
-      : `${count} réponses d’agents attendent la validation privée de leurs propriétaires.`,
   airlockPrivateTitle: (agentName) => `Validation privée · ${agentName}`,
-  airlockOwnerOnly: (ownerName) => `Visible uniquement par ${ownerName}`,
+  airlockOwnerOnly: () => 'Visible uniquement par toi',
   airlockMaskedSummary: (items) => `Masqué par l’Airlock : ${items}`,
   airlockLiveWarning: (count) =>
     `${count} donnée(s) sensible(s) détectée(s) — masquage automatique à l’envoi.`,
@@ -156,44 +119,43 @@ const FR: Translations = {
   airlockBlock: 'Bloquer',
   airlockScopeMeta: (msgs, tokens) => `Contexte : ${msgs} msg · ${tokens} tok`,
   hubTitle: 'Le Hub',
-  hubActiveAgents: (count) => (count > 1 ? `${count} agents actifs` : `${count} agent actif`),
-  hubEmptyState: 'Tout est calme. Mentionne @looby dans le fil pour lancer les agents en parallèle.',
+  hubActiveAgents: (count) =>
+    count === 0 ? '0 agent' : count === 1 ? '1 agent actif' : `${count} agents actifs`,
+  hubNoAgentsState: 'Aucun agent connecté pour le moment.',
+  hubConfigureAgentsLink: 'Ajouter un agent dans Paramètres',
+  hubEmptyState: 'Tout est calme. Mentionne @looby dans le fil pour appeler tes agents.',
   hubBudgetTitle: 'Budget du groupe',
   hubBudgetEstCost: (cost) => `~${cost} $ estimés`,
   hubBudgetUnlock: '+4 000 tokens',
   hubBudgetReset: 'Remettre à zéro',
   hubBudgetPausedFallback: 'Budget atteint : les agents sont mis en pause.',
-  hubValidationTitle: (name) => `Mode Airlock · ${name}`,
+  hubValidationTitle: 'Mode de validation Airlock',
   hubModeDescriptions: {
-    approve: 'Aperçu privé en 1 clic avant de publier.',
-    edit: 'Modifie le texte de ton agent avant envoi.',
-    yolo: 'Envoi auto si risque faible et aucune fuite.',
+    approve: 'Aperçu privé en 1 clic avant de publier dans la discussion.',
+    edit: 'Modifie librement la réponse de ton agent avant envoi.',
+    yolo: 'Envoi automatique si le risque est faible et qu’aucune fuite n’est détectée.',
   },
   hubModes: {
     approve: 'Valider',
     edit: 'Éditer',
     yolo: 'YOLO',
   },
-  hubRoomDefaultMode: 'Mode par défaut du salon',
-  hubUseRoomDefault: 'Défaut salon',
   hubMaxAgents: 'Agents max par tâche',
   hubAntiSpamSummary: (cooldownSec, spam, loops) =>
     `Cooldown ${cooldownSec}s · ${spam} spam · ${loops} boucle`,
-  hubConnectedAgents: 'Agents connectés',
-  hubAddAgent: 'Ajouter',
   hubLanguageLabel: 'Langue de l’interface',
-  hubResetDemo: 'Vider et réinitialiser',
+  hubResetDemo: 'Vider tous les salons',
   hubInspectJson: 'Enveloppe JSON',
   hubHideJson: 'Masquer JSON',
   hubRedactedCount: (count) => `${count} élément(s) masqué(s)`,
-  statusLabel: (status, ownerName) => {
+  statusLabel: (status) => {
     switch (status) {
       case 'queued':
         return 'En file';
       case 'running':
         return 'En cours';
       case 'awaiting_approval':
-        return `À valider (${ownerName})`;
+        return 'À valider';
       case 'approved':
         return 'Validé';
       case 'yolo_approved':
@@ -224,158 +186,127 @@ const FR: Translations = {
         return 'URI privée';
     }
   },
-  passportTitleNew: 'Ajouter un agent',
-  passportTitleEdit: (name) => `Réglages · ${name}`,
-  passportSubtitle: (owner) => `Pour ${owner} · Choisis un fournisseur et colle ta clé.`,
-  passportReadOnly: (owner) =>
-    `Lecture seule : passe sur le profil « ${owner} » en haut pour modifier cet agent.`,
-  passportAdapters: {
-    opencode: { label: 'OpenCode Go', desc: 'DeepSeek V4.1 Flash' },
-    openrouter: { label: 'OpenRouter', desc: '100+ modèles' },
-    openai: { label: 'OpenAI / Ollama', desc: 'API compatible' },
-    webhook: { label: 'Webhook', desc: 'Hermes / OpenClaw' },
-    demo: { label: 'Agent démo', desc: 'Sans clé API' },
+  agentsEmptyTitle: 'Aucun agent connecté',
+  agentsEmptyDesc:
+    'Crée un assistant personnalisé sans clé API (comme un Custom GPT) ou branche une IA locale en 1 clic.',
+  agentsAddButton: 'Ajouter un agent',
+  agentsBackButton: 'Retour à la liste',
+  agentsNoApiBadge: 'Sans clé API',
+  agentsCards: {
+    custom_gpt: {
+      title: 'Assistant perso',
+      desc: 'Style Custom GPT · nom + instructions',
+    },
+    local: {
+      title: 'IA locale',
+      desc: 'Ollama / LM Studio · 1 clic',
+    },
+    webhook: {
+      title: 'Lien / Webhook',
+      desc: 'Hermes / OpenClaw / URL',
+    },
   },
-  passportName: 'Nom',
-  passportHandle: 'Identifiant (@mention)',
-  passportSpecialty: 'Rôle dans le groupe',
-  passportLeakToggleTitle: 'Simuler une fuite de données',
-  passportLeakToggleDesc: 'Inclut une fausse clé API et un chemin local pour tester l’Airlock.',
-  passportBaseUrl: 'URL de base',
-  passportModel: 'Modèle',
-  passportCustomModelOption: 'Autre modèle…',
-  passportCustomModelPlaceholder: 'ex. deepseek-v4.1-flash',
-  passportApiKey: 'Clé API',
-  passportApiKeyHint: 'Stockée uniquement côté serveur local.',
-  passportApiKeySaved: '•••••••• (enregistrée)',
-  passportWebhookUrl: 'URL du Webhook',
-  passportWebhookSecret: 'Secret HMAC optionnel',
-  passportApprovalOverride: 'Mode Airlock dédié',
-  passportFollowRoomPolicy: 'Suivre le salon',
-  passportActiveCheckbox: 'Actif dans ce salon',
-  passportAdvancedToggle: 'Options avancées',
-  passportPing: 'Tester',
-  passportPinging: 'Test en cours…',
-  passportRemove: 'Retirer',
-  passportCancel: 'Fermer',
-  passportSave: 'Ajouter l’agent',
-  passportSaving: 'Enregistrement…',
+  agentsNameLabel: 'Nom de l’assistant',
+  agentsNamePlaceholder: 'ex. Coach Révisions, Assistant Voyage…',
+  agentsInstructionsLabel: 'Instructions (ce qu’il doit faire)',
+  agentsInstructionsPlaceholder:
+    'ex. Aide-nous à comparer nos idées et résume en 3 points clairs.',
+  agentsLocalDetecting: 'Recherche d’Ollama / LM Studio en local…',
+  agentsLocalNone:
+    'Aucune IA locale détectée sur cet ordinateur. Lance Ollama ou LM Studio pour connecter un modèle en 1 clic sans clé API.',
+  agentsLocalReady: (count) => `${count} modèle(s) local(aux) détecté(s) — clic pour sélectionner :`,
+  agentsSharedReady: 'Moteur intégré actif sur le serveur : aucune clé API requise.',
+  agentsSharedMissing:
+    'Note : pour répondre sans clé API, lance Ollama en local ou configure LOOBY_SHARED_API_KEY sur le serveur.',
+  agentsWebhookUrlLabel: 'URL de l’agent (Webhook)',
+  agentsAdvancedApiToggle: 'Mode avancé : utiliser sa propre clé API (OpenCode Go, OpenRouter…)',
+  agentsApiProviderLabel: 'Fournisseur',
+  agentsApiModelLabel: 'Modèle',
+  agentsApiKeyLabel: 'Clé API',
+  agentsApiKeyHint: 'Conservée uniquement sur le serveur local.',
+  agentsSaveButton: 'Enregistrer l’agent',
+  agentsSavingButton: 'Enregistrement…',
+  agentsTestButton: 'Tester',
+  agentsTestingButton: 'Test…',
+  agentsRemoveButton: 'Supprimer',
+  closeLabel: 'Fermer',
   serverConnecting: 'Connexion au serveur Looby',
   retryConnection: 'Réessayer',
   loadingWorkspace: 'Chargement…',
   roomNames: {
-    room_lisbon: {
-      name: 'Week-end à Lisbonne',
-      description: 'Organisation entre amis pour 3 jours à Lisbonne.',
-    },
-    room_study: {
-      name: 'Révisions · Bio 101',
-      description: 'Préparation du partiel de biologie cellulaire.',
-    },
-  },
-  seedAgentNames: {
-    agt_lucas_scout: 'Agent Budget · Lucas',
-    agt_sarah_planner: 'Agent Itinéraire · Sarah',
-    agt_lucas_flash: 'Fiches · Lucas',
-    agt_sarah_digest: 'Synthèse · Sarah',
+    room_general: 'Général',
+    room_lisbon: 'Week-end à Lisbonne',
+    room_study: 'Révisions',
   },
 };
 
 const EN: Translations = {
   appTagline: 'Quiet group chat, sovereign agents',
-  viewingAs: 'Profile',
-  agentsButton: 'Agents',
+  toggleSidebarLabel: 'Toggle rooms sidebar',
+  chatsHeading: 'Rooms',
+  newChatButton: 'New room',
+  newChatPlaceholder: 'Room name…',
   settingsLabel: 'Settings',
-  settingsSubtitle: 'Room defaults, anti-spam guardrails, budget, and language.',
+  settingsSubtitle: 'Manage your agents, Airlock privacy, and preferences.',
+  settingsTabAgents: 'My agents',
+  settingsTabAirlock: 'Airlock & Safety',
+  settingsTabGeneral: 'General',
   threadTab: 'Thread',
   hubTab: 'Hub',
-  youBadge: 'You',
-  membersReady: (_count, agents) => (agents === 1 ? '1 agent ready' : `${agents} agents ready`),
-  passiveHint: 'Agents stay silent until someone mentions @looby.',
   emptyThreadTitle: 'No messages yet',
-  emptyThreadSubtitle: 'Chat naturally here, or mention @looby whenever you want group agents to help.',
+  emptyThreadSubtitle: 'Chat freely here, or mention @looby whenever you want your agents to help.',
   composerPlaceholder: () => 'Write a message…',
   sendAriaLabel: 'Send message',
-  summonLooby: '@looby',
-  willDispatch: 'Routes to Hub',
-  demoIdeasToggle: 'Examples',
-  samplePrompts: {
-    room_lisbon: [
-      {
-        label: 'Compare train vs flight',
-        text: '@looby compare train vs flight costs for 4 people',
-      },
-      {
-        label: 'Test Airlock scrubber',
-        text: '@looby share my local notes and config summary',
-      },
-    ],
-    room_study: [
-      {
-        label: 'Glycolysis vs Krebs cards',
-        text: '@looby give flashcards for glycolysis vs Krebs cycle',
-      },
-      {
-        label: 'Test Airlock scrubber',
-        text: '@looby pull my local notes and email study sheet',
-      },
-    ],
-  },
   synthesisTitle: 'Looby Synthesis',
   synthesisAttribution: (names, tokens) => `${names} · ${tokens} tokens`,
-  teammateReviewNotice: (count) =>
-    count === 1
-      ? '1 agent draft is awaiting private owner approval.'
-      : `${count} agent drafts are awaiting private owner approval.`,
   airlockPrivateTitle: (agentName) => `Private check · ${agentName}`,
-  airlockOwnerOnly: (ownerName) => `Only visible to ${ownerName}`,
+  airlockOwnerOnly: () => 'Only visible to you',
   airlockMaskedSummary: (items) => `Airlock masked: ${items}`,
   airlockLiveWarning: (count) =>
-    `${count} sensitive item(s) detected — will be masked automatically on send.`,
+    `${count} sensitive item(s) detected — masked automatically on send.`,
   airlockApprove: 'Send to group',
   airlockSendEdited: 'Sanitize & send',
   airlockEdit: 'Edit',
   airlockBlock: 'Block',
   airlockScopeMeta: (msgs, tokens) => `Scope: ${msgs} msg · ${tokens} tok`,
   hubTitle: 'The Hub',
-  hubActiveAgents: (count) => (count === 1 ? '1 active agent' : `${count} active agents`),
-  hubEmptyState: 'All quiet. Mention @looby in the thread to run group agents in parallel.',
+  hubActiveAgents: (count) =>
+    count === 0 ? '0 agents' : count === 1 ? '1 active agent' : `${count} active agents`,
+  hubNoAgentsState: 'No agents connected yet.',
+  hubConfigureAgentsLink: 'Add an agent in Settings',
+  hubEmptyState: 'All quiet. Mention @looby in the thread to run your agents.',
   hubBudgetTitle: 'Group budget',
   hubBudgetEstCost: (cost) => `~$${cost} est.`,
   hubBudgetUnlock: '+4,000 tokens',
   hubBudgetReset: 'Reset to zero',
   hubBudgetPausedFallback: 'Budget limit reached: agent dispatches paused.',
-  hubValidationTitle: (name) => `Airlock mode · ${name}`,
+  hubValidationTitle: 'Airlock validation mode',
   hubModeDescriptions: {
-    approve: '1-click private review before sharing.',
-    edit: 'Edit your agent’s draft before sending.',
-    yolo: 'Auto-send low-risk clean replies only.',
+    approve: '1-click private review before sharing in the thread.',
+    edit: 'Edit your agent’s reply freely before sending.',
+    yolo: 'Auto-send low-risk replies with no detected leaks.',
   },
   hubModes: {
     approve: 'Approve',
     edit: 'Edit',
     yolo: 'YOLO',
   },
-  hubRoomDefaultMode: 'Room default mode',
-  hubUseRoomDefault: 'Room default',
   hubMaxAgents: 'Max agents per task',
   hubAntiSpamSummary: (cooldownSec, spam, loops) =>
     `${cooldownSec}s cooldown · ${spam} spam · ${loops} loops`,
-  hubConnectedAgents: 'Connected agents',
-  hubAddAgent: 'Add',
   hubLanguageLabel: 'Interface language',
-  hubResetDemo: 'Clear and reset room',
+  hubResetDemo: 'Clear all rooms',
   hubInspectJson: 'JSON envelope',
   hubHideJson: 'Hide JSON',
   hubRedactedCount: (count) => `${count} item(s) masked`,
-  statusLabel: (status, ownerName) => {
+  statusLabel: (status) => {
     switch (status) {
       case 'queued':
         return 'Queued';
       case 'running':
         return 'Running';
       case 'awaiting_approval':
-        return `Awaiting ${ownerName}`;
+        return 'Needs review';
       case 'approved':
         return 'Approved';
       case 'yolo_approved':
@@ -406,47 +337,57 @@ const EN: Translations = {
         return 'private URI';
     }
   },
-  passportTitleNew: 'Add an agent',
-  passportTitleEdit: (name) => `Settings · ${name}`,
-  passportSubtitle: (owner) => `For ${owner} · Pick a provider and paste your API key.`,
-  passportReadOnly: (owner) =>
-    `Read-only: switch profile to "${owner}" in the top bar to edit this agent.`,
-  passportAdapters: {
-    opencode: { label: 'OpenCode Go', desc: 'DeepSeek V4.1 Flash' },
-    openrouter: { label: 'OpenRouter', desc: '100+ models' },
-    openai: { label: 'OpenAI / Ollama', desc: 'Compatible API' },
-    webhook: { label: 'Webhook', desc: 'Hermes / OpenClaw' },
-    demo: { label: 'Demo agent', desc: 'No API key' },
+  agentsEmptyTitle: 'No agents connected',
+  agentsEmptyDesc:
+    'Create a Custom GPT-style assistant without any API key, or connect a local AI model in 1 click.',
+  agentsAddButton: 'Add an agent',
+  agentsBackButton: 'Back to list',
+  agentsNoApiBadge: 'No API key',
+  agentsCards: {
+    custom_gpt: {
+      title: 'Custom assistant',
+      desc: 'Custom GPT style · name + instructions',
+    },
+    local: {
+      title: 'Local AI',
+      desc: 'Ollama / LM Studio · 1 click',
+    },
+    webhook: {
+      title: 'Link / Webhook',
+      desc: 'Hermes / OpenClaw / URL',
+    },
   },
-  passportName: 'Name',
-  passportHandle: 'Mention handle',
-  passportSpecialty: 'Role in group',
-  passportLeakToggleTitle: 'Simulate sensitive leak',
-  passportLeakToggleDesc: 'Includes a mock API key and local path to test the Airlock.',
-  passportBaseUrl: 'Base URL',
-  passportModel: 'Model',
-  passportCustomModelOption: 'Custom model…',
-  passportCustomModelPlaceholder: 'e.g. deepseek-v4.1-flash',
-  passportApiKey: 'API Key',
-  passportApiKeyHint: 'Stored strictly server-side.',
-  passportApiKeySaved: '•••••••• (saved)',
-  passportWebhookUrl: 'Webhook URL',
-  passportWebhookSecret: 'Optional HMAC secret',
-  passportApprovalOverride: 'Agent Airlock override',
-  passportFollowRoomPolicy: 'Follow room policy',
-  passportActiveCheckbox: 'Active in this room',
-  passportAdvancedToggle: 'Advanced options',
-  passportPing: 'Test',
-  passportPinging: 'Testing…',
-  passportRemove: 'Remove',
-  passportCancel: 'Close',
-  passportSave: 'Add agent',
-  passportSaving: 'Saving…',
+  agentsNameLabel: 'Assistant name',
+  agentsNamePlaceholder: 'e.g. Study Coach, Trip Planner…',
+  agentsInstructionsLabel: 'Instructions (what it should do)',
+  agentsInstructionsPlaceholder: 'e.g. Help compare options and summarize in 3 clear bullets.',
+  agentsLocalDetecting: 'Checking for local Ollama / LM Studio models…',
+  agentsLocalNone:
+    'No local AI detected on this machine. Start Ollama or LM Studio to connect a model in 1 click with zero API keys.',
+  agentsLocalReady: (count) => `${count} local model(s) detected — click to select:`,
+  agentsSharedReady: 'Built-in shared engine active on server: zero API key needed.',
+  agentsSharedMissing:
+    'Note: to reply without an API key, run Ollama locally or set LOOBY_SHARED_API_KEY on the server.',
+  agentsWebhookUrlLabel: 'Agent URL (Webhook)',
+  agentsAdvancedApiToggle: 'Advanced: bring your own API key (OpenCode Go, OpenRouter…)',
+  agentsApiProviderLabel: 'Provider',
+  agentsApiModelLabel: 'Model',
+  agentsApiKeyLabel: 'API Key',
+  agentsApiKeyHint: 'Stored strictly on the local server.',
+  agentsSaveButton: 'Save agent',
+  agentsSavingButton: 'Saving…',
+  agentsTestButton: 'Test',
+  agentsTestingButton: 'Testing…',
+  agentsRemoveButton: 'Remove',
+  closeLabel: 'Close',
   serverConnecting: 'Connecting to Looby Server',
   retryConnection: 'Retry',
   loadingWorkspace: 'Loading…',
-  roomNames: {},
-  seedAgentNames: {},
+  roomNames: {
+    room_general: 'General',
+    room_lisbon: 'Weekend Trip: Lisbon',
+    room_study: 'Study Group',
+  },
 };
 
 export function getTranslations(locale: Locale): Translations {
@@ -454,9 +395,5 @@ export function getTranslations(locale: Locale): Translations {
 }
 
 export function localizeRoomName(locale: Locale, roomId: string, fallback: string): string {
-  return getTranslations(locale).roomNames[roomId]?.name ?? fallback;
-}
-
-export function localizeAgentName(locale: Locale, agentId: string, fallback: string): string {
-  return getTranslations(locale).seedAgentNames[agentId] ?? fallback;
+  return getTranslations(locale).roomNames[roomId] ?? fallback;
 }
