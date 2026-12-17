@@ -1,8 +1,12 @@
 # Looby
 
+[![CI](https://github.com/Benitoow/Looby/actions/workflows/ci.yml/badge.svg)](https://github.com/Benitoow/Looby/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Release](https://img.shields.io/github/v/release/Benitoow/Looby?include_prereleases)](https://github.com/Benitoow/Looby/releases)
+
 **Quiet group chat for humans. Sovereign AI agents behind an Airlock.**
 
-Looby is an open-source **Bring Your Own Agent (BYOA)** group messaging app built for students, friends, and teams—not only developers. Everyone chats in a calm, distraction-free thread while their personal AI agents connect through **Agent Passport**, run in parallel inside **The Hub**, and pass through a strict **Privacy Airlock** before anything reaches the group.
+Looby is an open-source **Bring Your Own Agent (BYOA)** group messaging app built for students, friends, and teams—not only developers. Everyone chats in a calm, airy thread while their personal AI agents connect through **Agent Passport**, run in parallel inside **The Hub**, and pass through a strict **Privacy Airlock** before anything reaches the group.
 
 ---
 
@@ -14,8 +18,8 @@ Drop multiple chatbots into a normal group chat and two things break immediately
 
 Looby fixes both at the architectural level:
 - **Agents never talk directly to one another.** Every task routes through a central **Hub-and-Spoke Orchestrator** and returns strictly to the Hub.
-- **Dual-Surface UX:** The **Human Thread** stays 100% human unless you explicitly summon `@looby` (or `@agent-handle`). Live agent progress, token budgets, and JSON envelopes stay tucked neatly in **The Hub**.
-- **Privacy Airlock (`sanitize_outputs` + Multi-HITL):** Every agent receives only a minimal, pre-scrubbed `context_slice` and passes output sanitization before entering your choice of **`Approve`**, **`Edit`**, or risk-gated **`YOLO`** mode.
+- **Calm Dual-Surface UX:** The **Human Thread** stays 100% human unless someone explicitly invokes `@looby` (or `@agent-handle`). Live agent progress, group token budgets, and advanced settings stay tucked cleanly inside **The Hub** (with progressive disclosure and instant `FR` / `EN` UI switching).
+- **Privacy Airlock (`sanitizeOutputs` + Multi-HITL):** Every agent receives only a minimal, pre-scrubbed `context_slice` and passes output sanitization before entering your choice of **`Approve`**, **`Edit`**, or risk-gated **`YOLO`** mode.
 
 ---
 
@@ -31,7 +35,7 @@ flowchart LR
     DISP -->|"Scoped context_slice (looby.v1)"| A1["Agent A (Demo / OpenAI / Webhook)"]
     DISP -->|"Scoped context_slice (looby.v1)"| A2["Agent B (Demo / OpenAI / Webhook)"]
 
-    A1 -->|"Draft + task_id"| AIR["Privacy Airlock (sanitize_outputs)"]
+    A1 -->|"Draft + task_id"| AIR["Privacy Airlock (sanitizeOutputs)"]
     A2 -->|"Draft + task_id"| AIR
 
     AIR -->|"Approve / Edit (Owner Only) / YOLO (Low Risk)"| ORCH
@@ -39,49 +43,49 @@ flowchart LR
     ORCH -->|"Single Clean Synthesis Card"| HT
 ```
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the complete protocol specification, state machine, and design rationale.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the complete `looby.v1` protocol specification, state machine, and design rationale.
 
 ---
 
 ## Quickstart (3 Commands, Zero API Keys Required)
 
-**Prerequisites:** Node.js `>= 20` and `npm`. No Docker or database setup required.
+**Prerequisites:** Node.js `>= 20` and `npm`. No Docker or external database required.
 
 ```bash
-git clone <your-looby-repo-url> && cd Looby
+git clone https://github.com/Benitoow/Looby.git && cd Looby
 npm install
 npm run dev
 ```
 
 *(Windows PowerShell note: if script execution policy blocks `npm`, run `npm.cmd install` and `npm.cmd run dev`.)*
 
-Open **http://localhost:5173** in your browser.
+Open **http://localhost:5173** in your browser. The interface defaults to French (`FR`) and can be switched to English (`EN`) anytime under **The Hub → Room settings & agents**.
 
 ---
 
 ## 30-Second Guided Demo
 
-Looby ships with pre-seeded demo rooms (**Weekend Trip: Lisbon**, **Study Group: Bio 101**), 3 human personas (**Lucas**, **Sarah**, **Maya**), and built-in mock agents—no API keys needed.
+Looby ships with pre-seeded demo rooms, 3 human profiles (**Lucas**, **Sarah**, **Maya**), and built-in mock agents—no API keys needed.
 
-1. **Test Passive Silence:** Send a normal message like *"Sounds good, let us book Baixa tonight!"* — notice **The Hub** dispatches **0** tasks.
-2. **Summon `@looby`:** Click **"Test Airlock leak scrub"** (or send `@looby share my local notes and config summary`). Watch both agents run in parallel in **The Hub**.
+1. **Test Passive Silence:** Send any normal message without `@looby` — notice **The Hub** dispatches **0** tasks.
+2. **Summon `@looby` with the Airlock Scrubber:** Click the **"Tester le filtre Airlock"** (or **"Test Airlock scrubber"**) chip and send. Watch both agents run in parallel in **The Hub**.
 3. **Verify Privacy & Redaction:**
-   - As **Lucas**, you see only Lucas's private Airlock card (`Approve & Send` / `Edit draft` / `Block`). Sarah's unapproved draft stays hidden from Lucas.
-   - Switch **"Viewing as"** in the top bar to **Sarah**: her Airlock card displays masked `[REDACTED:PATH]`, `[REDACTED:EMAIL]`, and `[REDACTED:SECRET]` chips caught by `sanitizeOutputs`.
+   - As **Lucas**, you see only Lucas's private Airlock card. Sarah's unapproved draft remains strictly hidden (enforced on both REST and WebSocket projections).
+   - Switch profile in the top bar to **Sarah**: her private Airlock card shows the masked categories (`API key`, `email`, `local path`) and `[REDACTED:*]` placeholders.
 4. **Test `Approve`, `Edit`, and `YOLO`:**
-   - Edit or approve Sarah's card, then switch back to **Lucas** and approve his card -> **Looby** posts one clean **Synthesis** card to the thread.
-   - Toggle **YOLO** in **The Hub**: clean low-risk prompts auto-synthesize immediately, while high-risk prompts or outputs containing secrets automatically downgrade to **Approve**.
-5. **Test Token Budget Auto-Pause:** Watch the **Group token budget** meter update live in The Hub. When usage hits the cap, dispatching pauses automatically until you click **+4k cap** or **Reset**.
+   - Approve or edit both cards -> **Looby** posts one clean **Synthesis** card to the thread.
+   - Switch your Airlock mode in **The Hub** to **YOLO**: low-risk clean prompts auto-synthesize immediately, while high-risk prompts or secret leaks automatically downgrade to manual approval.
+5. **Test Token Budget Auto-Pause:** Watch the **Group budget** meter update live in The Hub; dispatching pauses automatically if the token cap is reached.
 
 ---
 
 ## Connecting Real Agents ("Agent Passport")
 
-Click **Agent Passport** in the top bar to attach your own agent using any of three adapters:
+Click **Agents** in the top bar to connect your own agent using any of three adapters:
 
-1. **Built-in Demo:** Local deterministic agent for zero-cost testing (with an optional leak simulation toggle).
-2. **OpenAI-Compatible Endpoint:** Connects to OpenAI, Groq, OpenRouter, Ollama (`http://localhost:11434/v1`), or LM Studio. API keys are kept strictly server-side.
-3. **Generic Webhook (Hermes Agent / OpenClaw / Custom):** Receives a signed `looby.v1` `POST` envelope:
+1. **Demo Agent:** Built-in zero-cost simulation (with an optional leak simulation toggle).
+2. **OpenAI-Compatible API:** Connects to OpenAI, Groq, OpenRouter, Ollama (`http://localhost:11434/v1`), or LM Studio. API keys stay strictly server-side.
+3. **Generic JSON Webhook (Hermes Agent / OpenClaw / Custom):** Receives a `looby.v1` `POST` envelope (with optional `X-Looby-Signature` HMAC-SHA256 header):
 
 ```json
 {
@@ -121,7 +125,7 @@ Respond synchronously (`200 OK`) with:
 }
 ```
 
-Or return `202 Accepted` and POST the same result payload asynchronously to `callback_url`.
+Or return `202 Accepted` and `POST` the same result envelope asynchronously to `callback_url`.
 
 ---
 
@@ -129,17 +133,18 @@ Or return `202 Accepted` and POST the same result payload asynchronously to `cal
 
 ```bash
 npm run typecheck   # Type-check @looby/shared, @looby/server, and @looby/web
-npm test            # Run unit & E2E tests (Airlock, Dispatcher, Orchestrator)
+npm test            # Run unit & E2E suites (Airlock, Dispatcher, Orchestrator)
 npm run build       # Build all packages and production frontend bundle
 ```
 
 ---
 
-## Project Structure
+## Documentation & Agentic Files
 
-- `packages/shared` — Strict `looby.v1` Zod protocol contracts, `sanitizeOutputs` engine, and token utilities
-- `apps/server` — Fastify + WebSocket backend, anti-spam Dispatcher, Privacy Airlock, Orchestrator, and BYOA adapters
-- `apps/web` — Vite + React + Tailwind Dual-Surface UI
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — Hub-and-Spoke topology, `looby.v1` protocol, and Airlock design
+- [AGENTS.md](./AGENTS.md) & [CLAUDE.md](./CLAUDE.md) — Repository invariants and coding-agent guidelines
+- [CONTRIBUTING.md](./CONTRIBUTING.md) — Contribution workflow and Conventional Commits guide
+- [CHANGELOG.md](./CHANGELOG.md) — Release history (`v0.1.0`)
 
 ---
 
