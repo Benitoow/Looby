@@ -8,12 +8,17 @@ on:
 
 jobs:
   verify:
-    name: Typecheck, Test, and Build
+    name: Go + Web Typecheck, Test, and Build
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -21,17 +26,23 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies
+      - name: Run Go unit and E2E tests
+        run: go test -race -v ./...
+
+      - name: Build Go binary
+        run: go build -o bin/looby ./cmd/looby
+
+      - name: Install web workspace dependencies
         run: npm ci
 
       - name: Build shared package
         run: npm run build --workspace=@looby/shared
 
-      - name: Typecheck all workspaces
+      - name: Typecheck TypeScript workspaces
         run: npm run typecheck
 
-      - name: Run unit and E2E test suites
-        run: npm test
+      - name: Run shared sanitizer tests
+        run: npm run test --workspace=@looby/shared
 
-      - name: Build server and web production bundles
-        run: npm run build
+      - name: Build production web bundle
+        run: npm run build --workspace=@looby/web

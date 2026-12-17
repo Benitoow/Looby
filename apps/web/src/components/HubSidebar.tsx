@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, Plus, RotateCcw, Settings2 } from 'lucide-react';
+import { Plus, Settings2 } from 'lucide-react';
 import type { AgentPassportPublic, AgentTaskPublic, ApprovalMode, RoomView, UserProfile } from '@looby/shared';
 import { localizeAgentName, type Locale, type Translations } from '../lib/i18n.js';
 import { TokenBudgetMeter } from './TokenBudgetMeter.js';
@@ -10,7 +10,6 @@ interface HubSidebarProps {
   wsConnected: boolean;
   room: RoomView;
   activeUser: UserProfile;
-  onChangeLocale: (next: Locale) => void;
   onUpdatePolicy: (patch: {
     defaultApprovalMode?: ApprovalMode;
     userId?: string;
@@ -21,7 +20,6 @@ interface HubSidebarProps {
   }) => Promise<void>;
   onAddAgent: () => void;
   onEditAgent: (agent: AgentPassportPublic) => void;
-  onResetDemo: () => void;
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -54,14 +52,11 @@ export function HubSidebar({
   wsConnected,
   room,
   activeUser,
-  onChangeLocale,
   onUpdatePolicy,
   onAddAgent,
   onEditAgent,
-  onResetDemo,
 }: HubSidebarProps) {
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const orderedTasks = [...room.tasks].reverse();
   const activeAgentCount = room.agents.filter((a) => a.enabled).length;
@@ -142,178 +137,51 @@ export function HubSidebar({
         </p>
       </section>
 
-      {/* Section 4: Progressive Disclosure for Room Settings & Connected Agents */}
-      <div className="mt-7 border-t border-[#E8E8E2] pt-5">
-        <button
-          type="button"
-          onClick={() => setSettingsOpen((prev) => !prev)}
-          aria-expanded={settingsOpen}
-          className="flex w-full items-center justify-between text-xs font-medium text-[#52525B] transition hover:text-[#18181B]"
-        >
-          <span>{t.hubAdvancedToggle}</span>
-          {settingsOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-        </button>
+      {/* Section 4: Connected Agents */}
+      <section className="mt-7 border-t border-[#E8E8E2] pt-6">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-semibold text-[#18181B]">{t.hubConnectedAgents}</h3>
+          <button
+            type="button"
+            onClick={onAddAgent}
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#1D4ED8] hover:underline"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {t.hubAddAgent}
+          </button>
+        </div>
 
-        {settingsOpen && (
-          <div className="mt-4 space-y-5 text-xs">
-            {/* Connected Agents */}
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-[#18181B]">{t.hubConnectedAgents}</span>
-                <button
-                  type="button"
-                  onClick={onAddAgent}
-                  className="inline-flex items-center gap-1 font-medium text-[#1D4ED8] hover:underline"
-                >
-                  <Plus className="h-3 w-3" />
-                  {t.hubAddAgent}
-                </button>
-              </div>
-              <ul className="mt-2 space-y-1.5">
-                {room.agents.map((agent) => (
-                  <li key={agent.id} className="flex items-center justify-between gap-2 py-1">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                            agent.enabled ? 'bg-[#0F766E]' : 'bg-[#A1A1AA]'
-                          }`}
-                        />
-                        <span className="truncate font-medium text-[#18181B]">
-                          {localizeAgentName(locale, agent.id, agent.name)}
-                        </span>
-                      </div>
-                      <span className="block truncate pl-3 text-[11px] text-[#71717A]">
-                        @{agent.handle} · {agent.adapterType}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onEditAgent(agent)}
-                      aria-label={agent.name}
-                      className="rounded-md p-1 text-[#71717A] hover:bg-[#EAEAE4] hover:text-[#18181B]"
-                    >
-                      <Settings2 className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Room default approval mode */}
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-[#18181B]">{t.hubRoomDefaultMode}</span>
-                {room.userApprovalOverrides[activeUser.id] && (
-                  <button
-                    type="button"
-                    onClick={() => void onUpdatePolicy({ userId: activeUser.id, userApprovalMode: null })}
-                    className="text-[11px] text-[#1D4ED8] hover:underline"
-                  >
-                    {t.hubUseRoomDefault}
-                  </button>
-                )}
-              </div>
-              <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-xl bg-[#ECECE6] p-1">
-                {(['approve', 'edit', 'yolo'] as ApprovalMode[]).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => void onUpdatePolicy({ defaultApprovalMode: mode })}
-                    className={`rounded-lg py-1 text-[11px] font-medium transition ${
-                      room.defaultApprovalMode === mode
-                        ? 'bg-white text-[#18181B]'
-                        : 'text-[#52525B] hover:text-[#18181B]'
+        <ul className="mt-2.5 space-y-1.5">
+          {room.agents.map((agent) => (
+            <li key={agent.id} className="flex items-center justify-between gap-2 py-1 text-xs">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                      agent.enabled ? 'bg-[#0F766E]' : 'bg-[#A1A1AA]'
                     }`}
-                  >
-                    {t.hubModes[mode]}
-                  </button>
-                ))}
+                  />
+                  <span className="truncate font-medium text-[#18181B]">
+                    {localizeAgentName(locale, agent.id, agent.name)}
+                  </span>
+                </div>
+                <span className="block truncate pl-3 text-[11px] text-[#71717A]">
+                  @{agent.handle} · {agent.adapterType}
+                  {agent.modelName ? ` · ${agent.modelName}` : ''}
+                </span>
               </div>
-            </div>
-
-            {/* Dispatcher Cap & Stats */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-[#18181B]">{t.hubMaxAgents}</span>
-                <select
-                  aria-label={t.hubMaxAgents}
-                  value={room.dispatcherPolicy.maxAgentsPerTask}
-                  onChange={(e) => void onUpdatePolicy({ maxAgentsPerTask: Number(e.target.value) })}
-                  className="rounded-md border border-[#E2E2DC] bg-white px-2 py-0.5 text-xs font-medium text-[#18181B]"
-                >
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <p className="text-[11px] text-[#71717A] tabular-nums">
-                {t.hubAntiSpamSummary(
-                  (room.dispatcherPolicy.cooldownMs / 1000).toFixed(0),
-                  room.blockedSpamCount,
-                  room.blockedLoopsCount,
-                )}
-              </p>
-            </div>
-
-            {/* Budget quick controls */}
-            <div className="flex items-center gap-3 text-[11px]">
               <button
                 type="button"
-                onClick={() =>
-                  void onUpdatePolicy({ tokenBudgetLimit: room.tokenBudget.limitTokens + 4000 })
-                }
-                className="font-medium text-[#1D4ED8] hover:underline"
+                onClick={() => onEditAgent(agent)}
+                aria-label={agent.name}
+                className="rounded-md p-1 text-[#71717A] hover:bg-[#EAEAE4] hover:text-[#18181B]"
               >
-                {t.hubBudgetUnlock}
+                <Settings2 className="h-3.5 w-3.5" />
               </button>
-              <span className="text-[#D4D4CE]">·</span>
-              <button
-                type="button"
-                onClick={() => void onUpdatePolicy({ resetBudget: true })}
-                className="font-medium text-[#52525B] hover:text-[#18181B] hover:underline"
-              >
-                {t.hubBudgetReset}
-              </button>
-            </div>
-
-            {/* Language + Reset Demo */}
-            <div className="flex items-center justify-between border-t border-[#E8E8E2] pt-3">
-              <div className="flex items-center gap-1 rounded-lg bg-[#ECECE6] p-0.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => onChangeLocale('fr')}
-                  className={`rounded-md px-2 py-0.5 font-medium ${
-                    locale === 'fr' ? 'bg-white text-[#18181B]' : 'text-[#52525B]'
-                  }`}
-                >
-                  FR
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeLocale('en')}
-                  className={`rounded-md px-2 py-0.5 font-medium ${
-                    locale === 'en' ? 'bg-white text-[#18181B]' : 'text-[#52525B]'
-                  }`}
-                >
-                  EN
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={onResetDemo}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#52525B] hover:text-[#18181B]"
-              >
-                <RotateCcw className="h-3 w-3" />
-                {t.hubResetDemo}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+            </li>
+          ))}
+        </ul>
+      </section>
     </aside>
   );
 }

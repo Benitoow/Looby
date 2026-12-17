@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Settings } from 'lucide-react';
 import type { AgentPassportPublic, RoomView } from '@looby/shared';
 import { api, type RoomSummary } from './lib/api.js';
 import { getTranslations, type Locale } from './lib/i18n.js';
@@ -8,6 +9,7 @@ import { HumanThread } from './components/HumanThread.js';
 import { MessageComposer } from './components/MessageComposer.js';
 import { HubSidebar } from './components/HubSidebar.js';
 import { AgentPassportModal } from './components/AgentPassportModal.js';
+import { SettingsModal } from './components/SettingsModal.js';
 
 function loadInitialLocale(): Locale {
   try {
@@ -29,6 +31,7 @@ export function App() {
   const [mobileTab, setMobileTab] = useState<'thread' | 'hub'>('thread');
   const [blockedNotice, setBlockedNotice] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [passportModal, setPassportModal] = useState<{ open: boolean; agent: AgentPassportPublic | null }>({
     open: false,
     agent: null,
@@ -194,6 +197,26 @@ export function App() {
         </main>
       ) : (
         <main className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 overflow-hidden">
+          {/* Slim left rail with bottom-left Settings logo */}
+          <nav
+            aria-label={t.settingsLabel}
+            className="flex w-12 shrink-0 flex-col items-center justify-end border-r border-[#ECECE7] bg-[#FAF9F7] pb-4 pt-3"
+          >
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label={t.settingsLabel}
+              title={t.settingsLabel}
+              className={`flex h-9 w-9 items-center justify-center rounded-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/30 ${
+                settingsOpen
+                  ? 'bg-[#18181B] text-white'
+                  : 'text-[#52525B] hover:bg-[#ECECE6] hover:text-[#18181B]'
+              }`}
+            >
+              <Settings className="h-[18px] w-[18px]" />
+            </button>
+          </nav>
+
           <section
             className={`min-w-0 flex-1 flex-col bg-white ${mobileTab === 'thread' ? 'flex' : 'hidden lg:flex'}`}
             aria-label={t.threadTab}
@@ -227,11 +250,9 @@ export function App() {
               wsConnected={wsConnected}
               room={room}
               activeUser={activeUser}
-              onChangeLocale={setLocale}
               onUpdatePolicy={handleUpdatePolicy}
               onAddAgent={() => setPassportModal({ open: true, agent: null })}
               onEditAgent={(agent) => setPassportModal({ open: true, agent })}
-              onResetDemo={() => void handleResetDemo()}
             />
           </div>
         </main>
@@ -246,6 +267,19 @@ export function App() {
           existingAgent={passportModal.agent}
           onClose={() => setPassportModal({ open: false, agent: null })}
           onSaved={() => loadRoomsAndActive(room.id, activeUser.id)}
+        />
+      )}
+
+      {settingsOpen && room && activeUser && (
+        <SettingsModal
+          locale={locale}
+          t={t}
+          room={room}
+          activeUser={activeUser}
+          onChangeLocale={setLocale}
+          onUpdatePolicy={handleUpdatePolicy}
+          onResetRoom={handleResetDemo}
+          onClose={() => setSettingsOpen(false)}
         />
       )}
     </div>

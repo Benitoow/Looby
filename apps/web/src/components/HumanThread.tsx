@@ -1,12 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { Lock, Sparkles } from 'lucide-react';
+import { Lock, MessageSquare, Sparkles } from 'lucide-react';
 import type { AgentTaskPublic, RoomMessage, RoomView } from '@looby/shared';
-import {
-  localizeAgentName,
-  localizeMessageContent,
-  type Locale,
-  type Translations,
-} from '../lib/i18n.js';
+import { localizeAgentName, type Locale, type Translations } from '../lib/i18n.js';
 import { AirlockInlineCard } from './AirlockInlineCard.js';
 
 interface HumanThreadProps {
@@ -57,8 +52,8 @@ export function HumanThread({ locale, t, room, activeUserId, onDecideTask }: Hum
   }, [room.messages.length, myPendingAirlocks.length]);
 
   return (
-    <div className="flex-1 overflow-y-auto bg-white px-5 pt-7 pb-6 sm:px-8">
-      <div className="mx-auto max-w-[660px]">
+    <div className="flex flex-1 flex-col overflow-y-auto bg-white px-5 pt-7 pb-6 sm:px-8">
+      <div className="mx-auto flex w-full max-w-[660px] flex-1 flex-col">
         <div className="mb-8 border-b border-[#F1F1EC] pb-4">
           <p className="text-xs font-medium text-[#71717A]">
             {room.members.map((m) => m.name).join(', ')} · {t.membersReady(room.members.length, activeAgentsCount)}
@@ -66,17 +61,29 @@ export function HumanThread({ locale, t, room, activeUserId, onDecideTask }: Hum
           <p className="mt-1 text-xs text-[#A1A1AA]">{t.passiveHint}</p>
         </div>
 
-        <div className="space-y-6" role="log" aria-live="polite" aria-label={t.threadTab}>
-          {room.messages.map((msg) => (
-            <MessageRow
-              key={msg.id}
-              locale={locale}
-              t={t}
-              message={msg}
-              isMe={msg.authorId === activeUserId}
-            />
-          ))}
-        </div>
+        {room.messages.length === 0 && myPendingAirlocks.length === 0 ? (
+          <div className="my-auto flex flex-col items-center justify-center py-12 text-center">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F7F7F4] text-[#71717A]">
+              <MessageSquare className="h-4 w-4" />
+            </span>
+            <p className="mt-3 text-sm font-medium text-[#18181B]">{t.emptyThreadTitle}</p>
+            <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#71717A]">
+              {t.emptyThreadSubtitle}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-6" role="log" aria-live="polite" aria-label={t.threadTab}>
+            {room.messages.map((msg) => (
+              <MessageRow
+                key={msg.id}
+                locale={locale}
+                t={t}
+                message={msg}
+                isMe={msg.authorId === activeUserId}
+              />
+            ))}
+          </div>
+        )}
 
         {myPendingAirlocks.length > 0 && (
           <div className="mt-6 space-y-4">
@@ -127,8 +134,8 @@ function MessageRow({
   }
 
   if (message.kind === 'orchestrator_synthesis') {
-    const totalTokens = message.synthesisMeta?.contributors.reduce((sum, c) => sum + c.tokens, 0) ?? 0;
     const contributors = message.synthesisMeta?.contributors ?? [];
+    const totalTokens = contributors.reduce((sum, c) => sum + c.tokens, 0);
     const names = contributors
       .map((c) => localizeAgentName(locale, c.agentId, c.agentName))
       .join(' · ');
@@ -169,7 +176,6 @@ function MessageRow({
   }
 
   const initial = message.authorName.slice(0, 1).toUpperCase();
-  const displayContent = localizeMessageContent(locale, message.id, message.content);
 
   return (
     <div className="flex items-start gap-3.5">
@@ -189,7 +195,7 @@ function MessageRow({
           </span>
         </div>
         <p className="mt-1 max-w-[62ch] whitespace-pre-wrap text-[15px] leading-[1.65] text-[#27272A]">
-          {displayContent}
+          {message.content}
         </p>
       </div>
     </div>

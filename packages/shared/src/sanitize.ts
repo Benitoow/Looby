@@ -21,7 +21,7 @@ const RULES: SanitizeRule[] = [
     label: 'API key',
     highSeverity: true,
     pattern:
-      /\b(?:sk-(?:proj|ant|live|test)-[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{25,}|xox[baprs]-[0-9A-Za-z-]{10,}|AKIA[0-9A-Z]{16})\b/g,
+      /\b(?:oc_sk_[A-Za-z0-9_-]{12,}|sk-or-v1-[A-Za-z0-9_-]{16,}|sk-(?:proj|ant|live|test)-[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{25,}|xox[baprs]-[0-9A-Za-z-]{10,}|AKIA[0-9A-Z]{16})\b/g,
     replace: () => '[REDACTED:SECRET]',
   },
   {
