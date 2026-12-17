@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AgentPassportPublic, RiskLevel, RoomView } from '@looby/shared';
+import type { AgentPassportPublic, RoomView } from '@looby/shared';
 import { api, type RoomSummary } from './lib/api.js';
+import { getTranslations, type Locale } from './lib/i18n.js';
 import { connectRoomSocket } from './lib/ws.js';
 import { HeaderBar } from './components/HeaderBar.js';
 import { HumanThread } from './components/HumanThread.js';
@@ -8,7 +9,18 @@ import { MessageComposer } from './components/MessageComposer.js';
 import { HubSidebar } from './components/HubSidebar.js';
 import { AgentPassportModal } from './components/AgentPassportModal.js';
 
+function loadInitialLocale(): Locale {
+  try {
+    const saved = window.localStorage.getItem('looby_locale');
+    if (saved === 'en' || saved === 'fr') return saved;
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'fr';
+}
+
 export function App() {
+  const [locale, setLocale] = useState<Locale>(loadInitialLocale);
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
   const [activeRoomId, setActiveRoomId] = useState<string>('room_lisbon');
   const [activeUserId, setActiveUserId] = useState<string>('usr_lucas');
@@ -22,7 +34,18 @@ export function App() {
     agent: null,
   });
 
+  const t = useMemo(() => getTranslations(locale), [locale]);
   const socketRef = useRef<ReturnType<typeof connectRoomSocket> | null>(null);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = `Looby — ${t.appTagline}`;
+    try {
+      window.localStorage.setItem('looby_locale', locale);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [locale, t.appTagline]);
 
   const loadRoomsAndActive = useCallback(async (targetRoomId: string, targetUserId: string) => {
     try {
@@ -70,9 +93,9 @@ export function App() {
         if (event.type === 'task:updated') {
           setRoom((prev) => {
             if (!prev || prev.id !== event.roomId) return prev;
-            const exists = prev.tasks.some((t) => t.taskId === event.task.taskId);
+            const exists = prev.tasks.some((tItem) => tItem.taskId === event.task.taskId);
             const tasks = exists
-              ? prev.tasks.map((t) => (t.taskId === event.task.taskId ? event.task : t))
+              ? prev.tasks.map((tItem) => (tItem.taskId === event.task.taskId ? event.task : tItem))
               : [...prev.tasks, event.task];
             return { ...prev, tasks };
           });
@@ -95,13 +118,13 @@ export function App() {
 
   const pendingHubCount = useMemo(() => {
     if (!room) return 0;
-    return room.tasks.filter((t) => t.status === 'running' || t.status === 'awaiting_approval').length;
+    return room.tasks.filter((tItem) => tItem.status === 'running' || tItem.status === 'awaiting_approval').length;
   }, [room]);
 
-  const handleSendMessage = async (content: string, riskLevel?: RiskLevel) => {
+  const handleSendMessage = async (content: string) => {
     if (!room || !activeUser) return;
     setBlockedNotice(null);
-    await api.sendMessage(room.id, { authorId: activeUser.id, content, riskLevel });
+    await api.sendMessage(room.id, { authorId: activeUser.id, content });
   };
 
   const handleDecideTask = async (
@@ -130,12 +153,13 @@ export function App() {
   };
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#F7F7F5]">
+    <div className="flex h-screen flex-col overflow-hidden bg-white">
       <HeaderBar
+        locale={locale}
+        t={t}
         rooms={rooms}
         activeRoom={room}
         activeUser={activeUser}
-        wsConnected={wsConnected}
         mobileTab={mobileTab}
         pendingHubCount={pendingHubCount}
         onSelectRoom={(id) => {
@@ -147,36 +171,43 @@ export function App() {
           setActiveUserId(uid);
         }}
         onOpenPassport={() => setPassportModal({ open: true, agent: null })}
-        onResetDemo={() => void handleResetDemo()}
         onChangeMobileTab={setMobileTab}
       />
 
       {loadError ? (
         <main className="flex flex-1 items-center justify-center p-6">
-          <div className="max-w-md rounded-xl border border-[#E2E2DC] bg-white p-6 text-center shadow-xs">
-            <h2 className="text-base font-bold text-[#181A1F]">Connecting to Looby Server</h2>
-            <p className="mt-2 text-sm text-[#5E6472]">{loadError}</p>
+          <div className="max-w-sm rounded-2xl border border-[#E8E8E2] bg-white p-6 text-center">
+            <h2 className="text-sm font-semibold text-[#18181B]">{t.serverConnecting}</h2>
+            <p className="mt-2 text-xs text-[#71717A]">{loadError}</p>
             <button
               type="button"
               onClick={() => void loadRoomsAndActive(activeRoomId, activeUserId)}
-              className="mt-4 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+              className="mt-4 rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
             >
-              Retry Connection
+              {t.retryConnection}
             </button>
           </div>
         </main>
       ) : !room || !activeUser ? (
-        <main className="flex flex-1 items-center justify-center text-sm text-[#5E6472]">
-          Loading workspace...
+        <main className="flex flex-1 items-center justify-center text-xs text-[#71717A]">
+          {t.loadingWorkspace}
         </main>
       ) : (
         <main className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 overflow-hidden">
           <section
-            className={`min-w-0 flex-1 flex-col ${mobileTab === 'thread' ? 'flex' : 'hidden lg:flex'}`}
-            aria-label="Human conversation thread"
+            className={`min-w-0 flex-1 flex-col bg-white ${mobileTab === 'thread' ? 'flex' : 'hidden lg:flex'}`}
+            aria-label={t.threadTab}
           >
-            <HumanThread room={room} activeUserId={activeUser.id} onDecideTask={handleDecideTask} />
+            <HumanThread
+              locale={locale}
+              t={t}
+              room={room}
+              activeUserId={activeUser.id}
+              onDecideTask={handleDecideTask}
+            />
             <MessageComposer
+              locale={locale}
+              t={t}
               room={room}
               activeUser={activeUser}
               blockedNotice={blockedNotice}
@@ -185,17 +216,22 @@ export function App() {
           </section>
 
           <div
-            className={`w-full shrink-0 lg:w-[390px] xl:w-[410px] ${
+            className={`w-full shrink-0 lg:w-[340px] xl:w-[360px] ${
               mobileTab === 'hub' ? 'flex flex-col' : 'hidden lg:flex lg:flex-col'
             }`}
-            aria-label="The Hub orchestration dashboard"
+            aria-label={t.hubTitle}
           >
             <HubSidebar
+              locale={locale}
+              t={t}
+              wsConnected={wsConnected}
               room={room}
               activeUser={activeUser}
+              onChangeLocale={setLocale}
               onUpdatePolicy={handleUpdatePolicy}
               onAddAgent={() => setPassportModal({ open: true, agent: null })}
               onEditAgent={(agent) => setPassportModal({ open: true, agent })}
+              onResetDemo={() => void handleResetDemo()}
             />
           </div>
         </main>
@@ -203,6 +239,8 @@ export function App() {
 
       {passportModal.open && room && activeUser && (
         <AgentPassportModal
+          locale={locale}
+          t={t}
           roomId={room.id}
           activeUser={activeUser}
           existingAgent={passportModal.agent}

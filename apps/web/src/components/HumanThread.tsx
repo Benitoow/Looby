@@ -1,28 +1,55 @@
 import { useEffect, useRef } from 'react';
-import { Bot, Info, Sparkles } from 'lucide-react';
+import { Lock, Sparkles } from 'lucide-react';
 import type { AgentTaskPublic, RoomMessage, RoomView } from '@looby/shared';
+import {
+  localizeAgentName,
+  localizeMessageContent,
+  type Locale,
+  type Translations,
+} from '../lib/i18n.js';
 import { AirlockInlineCard } from './AirlockInlineCard.js';
 
 interface HumanThreadProps {
+  locale: Locale;
+  t: Translations;
   room: RoomView;
   activeUserId: string;
   onDecideTask: (taskId: string, decision: 'approve' | 'edit' | 'block', editedText?: string) => Promise<void>;
 }
 
-function formatTime(iso: string): string {
+function formatTime(iso: string, locale: Locale): string {
   const d = new Date(iso);
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleTimeString(locale === 'fr' ? 'fr-FR' : 'en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
-export function HumanThread({ room, activeUserId, onDecideTask }: HumanThreadProps) {
+function renderRichInline(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={i} className="font-semibold text-[#18181B]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <span key={i}>{part}</span>;
+  });
+}
+
+export function HumanThread({ locale, t, room, activeUserId, onDecideTask }: HumanThreadProps) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
+  const activeAgentsCount = room.agents.filter((a) => a.enabled).length;
   const myPendingAirlocks: AgentTaskPublic[] = room.tasks.filter(
-    (t) => t.status === 'awaiting_approval' && t.ownerId === activeUserId,
+    (tItem) => tItem.status === 'awaiting_approval' && tItem.ownerId === activeUserId,
   );
-
   const otherPendingCount = room.tasks.filter(
-    (t) => (t.status === 'awaiting_approval' || t.status === 'running') && t.ownerId !== activeUserId,
+    (tItem) =>
+      (tItem.status === 'awaiting_approval' || tItem.status === 'running') &&
+      tItem.ownerId !== activeUserId,
   ).length;
 
   useEffect(() => {
@@ -30,56 +57,45 @@ export function HumanThread({ room, activeUserId, onDecideTask }: HumanThreadPro
   }, [room.messages.length, myPendingAirlocks.length]);
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-      <div className="mx-auto max-w-3xl space-y-4">
-        <div className="rounded-xl border border-[#E2E2DC] bg-white px-4 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h1 className="text-base font-bold text-[#181A1F]">{room.name}</h1>
-              <p className="text-xs text-[#5E6472]">{room.description}</p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {room.members.map((member) => {
-                const hasAgent = room.agents.some((a) => a.ownerId === member.id && a.enabled);
-                return (
-                  <span
-                    key={member.id}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E2DC] bg-[#F7F7F5] px-2.5 py-0.5 text-xs font-medium text-[#181A1F]"
-                    title={hasAgent ? `${member.name} has an active agent` : `${member.name} (human only)`}
-                  >
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: member.avatarColor }}
-                    />
-                    {member.name}
-                    {hasAgent && <Bot className="h-3 w-3 text-[#1D4ED8]" />}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
+    <div className="flex-1 overflow-y-auto bg-white px-5 pt-7 pb-6 sm:px-8">
+      <div className="mx-auto max-w-[660px]">
+        <div className="mb-8 border-b border-[#F1F1EC] pb-4">
+          <p className="text-xs font-medium text-[#71717A]">
+            {room.members.map((m) => m.name).join(', ')} · {t.membersReady(room.members.length, activeAgentsCount)}
+          </p>
+          <p className="mt-1 text-xs text-[#A1A1AA]">{t.passiveHint}</p>
         </div>
 
-        <div className="space-y-3" role="log" aria-live="polite" aria-label="Group conversation">
+        <div className="space-y-6" role="log" aria-live="polite" aria-label={t.threadTab}>
           {room.messages.map((msg) => (
-            <MessageRow key={msg.id} message={msg} isMe={msg.authorId === activeUserId} />
+            <MessageRow
+              key={msg.id}
+              locale={locale}
+              t={t}
+              message={msg}
+              isMe={msg.authorId === activeUserId}
+            />
           ))}
         </div>
 
         {myPendingAirlocks.length > 0 && (
-          <div className="space-y-3 pt-1">
+          <div className="mt-6 space-y-4">
             {myPendingAirlocks.map((task) => (
-              <AirlockInlineCard key={task.taskId} task={task} onDecide={onDecideTask} />
+              <AirlockInlineCard
+                key={task.taskId}
+                locale={locale}
+                t={t}
+                task={task}
+                onDecide={onDecideTask}
+              />
             ))}
           </div>
         )}
 
         {otherPendingCount > 0 && (
-          <div className="flex items-center gap-2 rounded-lg border border-[#E2E2DC] bg-[#EFEFEA]/70 px-3 py-2 text-xs text-[#5E6472]">
-            <Info className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" />
-            <span>
-              {otherPendingCount} teammate agent output(s) currently in private Airlock review — drafts stay hidden until their owners approve.
-            </span>
+          <div className="mt-5 flex items-center gap-2 text-xs text-[#71717A]">
+            <Lock className="h-3.5 w-3.5 text-[#A1A1AA]" />
+            <span>{t.teammateReviewNotice(otherPendingCount)}</span>
           </div>
         )}
 
@@ -89,89 +105,92 @@ export function HumanThread({ room, activeUserId, onDecideTask }: HumanThreadPro
   );
 }
 
-function renderRichInline(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, i) => {
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return (
-        <strong key={i} className="font-semibold text-[#181A1F]">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    return <span key={i}>{part}</span>;
-  });
-}
-
-function MessageRow({ message, isMe }: { message: RoomMessage; isMe: boolean }) {
+function MessageRow({
+  locale,
+  t,
+  message,
+  isMe,
+}: {
+  locale: Locale;
+  t: Translations;
+  message: RoomMessage;
+  isMe: boolean;
+}) {
   if (message.kind === 'system_notice') {
     return (
-      <div className="flex items-center justify-center py-1">
-        <div className="rounded-full border border-[#E2E2DC] bg-[#EFEFEA] px-3.5 py-1 text-xs text-[#5E6472]">
+      <div className="py-1 text-center">
+        <span className="inline-block rounded-full bg-[#F5F5F0] px-3 py-1 text-xs text-[#71717A]">
           {message.content}
-        </div>
+        </span>
       </div>
     );
   }
 
   if (message.kind === 'orchestrator_synthesis') {
+    const totalTokens = message.synthesisMeta?.contributors.reduce((sum, c) => sum + c.tokens, 0) ?? 0;
+    const contributors = message.synthesisMeta?.contributors ?? [];
+    const names = contributors
+      .map((c) => localizeAgentName(locale, c.agentId, c.agentName))
+      .join(' · ');
+
+    let localizedBody = message.content;
+    if (locale === 'fr') {
+      for (const c of contributors) {
+        const translated = localizeAgentName(locale, c.agentId, c.agentName);
+        if (translated !== c.agentName) {
+          localizedBody = localizedBody.split(c.agentName).join(translated);
+        }
+      }
+    }
+
     return (
-      <article className="rounded-xl border border-[#1D4ED8]/25 border-l-4 border-l-[#1D4ED8] bg-white p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <article className="rounded-2xl border border-[#DCE6FF] bg-[#F5F8FF] px-5 py-4">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#DBEAFE] text-[#1D4ED8]">
-              <Sparkles className="h-3.5 w-3.5" />
-            </span>
-            <span className="text-sm font-bold text-[#181A1F]">Looby Synthesis</span>
-            <span className="rounded bg-[#F7F7F5] px-2 py-0.5 text-[11px] font-medium text-[#5E6472]">
-              Approved by owners
-            </span>
+            <Sparkles className="h-4 w-4 text-[#1D4ED8]" />
+            <span className="text-sm font-semibold text-[#18181B]">{t.synthesisTitle}</span>
           </div>
-          <span className="text-xs text-[#5E6472] tabular-nums">{formatTime(message.createdAt)}</span>
+          <span className="text-xs text-[#71717A] tabular-nums">
+            {formatTime(message.createdAt, locale)}
+          </span>
         </div>
 
-        <div className="mt-2.5 whitespace-pre-wrap text-sm leading-relaxed text-[#181A1F]">
-          {renderRichInline(message.content)}
+        <div className="mt-3 whitespace-pre-wrap text-[14.5px] leading-[1.65] text-[#27272A]">
+          {renderRichInline(localizedBody)}
         </div>
 
-        {message.synthesisMeta && (
-          <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#EFEFEA] pt-2.5">
-            {message.synthesisMeta.contributors.map((c) => (
-              <span
-                key={c.agentId}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#F7F7F5] px-2 py-0.5 text-[11px] text-[#5E6472] tabular-nums"
-              >
-                <strong className="font-medium text-[#181A1F]">{c.agentName}</strong>
-                <span>({c.mode})</span>
-                <span>· {c.tokens} tok</span>
-              </span>
-            ))}
-          </div>
+        {names && (
+          <p className="mt-3 border-t border-[#E4ECFF] pt-2.5 text-xs text-[#52525B] tabular-nums">
+            {t.synthesisAttribution(names, totalTokens)}
+          </p>
         )}
       </article>
     );
   }
 
   const initial = message.authorName.slice(0, 1).toUpperCase();
+  const displayContent = localizeMessageContent(locale, message.id, message.content);
 
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex items-start gap-3.5">
       <div
-        className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-        style={{ backgroundColor: message.authorColor || '#181A1F' }}
+        className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white"
+        style={{ backgroundColor: message.authorColor || '#18181B' }}
         aria-hidden="true"
       >
         {initial}
       </div>
-      <div className="min-w-0 flex-1 rounded-xl border border-[#E2E2DC] bg-white px-4 py-2.5 shadow-2xs">
-        <div className="flex items-baseline justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-[#181A1F]">{message.authorName}</span>
-            {isMe && <span className="text-[11px] font-medium text-[#1D4ED8]">You</span>}
-          </div>
-          <span className="text-[11px] text-[#5E6472] tabular-nums">{formatTime(message.createdAt)}</span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-2">
+          <span className="text-sm font-semibold text-[#18181B]">{message.authorName}</span>
+          {isMe && <span className="text-[11px] font-medium text-[#1D4ED8]">{t.youBadge}</span>}
+          <span className="text-[11px] text-[#A1A1AA] tabular-nums">
+            {formatTime(message.createdAt, locale)}
+          </span>
         </div>
-        <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[#181A1F]">{message.content}</p>
+        <p className="mt-1 max-w-[62ch] whitespace-pre-wrap text-[15px] leading-[1.65] text-[#27272A]">
+          {displayContent}
+        </p>
       </div>
     </div>
   );

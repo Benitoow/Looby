@@ -1,59 +1,61 @@
-import { PauseCircle, RefreshCw, Plus } from 'lucide-react';
+import { PauseCircle } from 'lucide-react';
 import type { RoomTokenBudget } from '@looby/shared';
+import type { Locale, Translations } from '../lib/i18n.js';
 
 interface TokenBudgetMeterProps {
+  locale: Locale;
+  t: Translations;
   budget: RoomTokenBudget;
   onIncreaseLimit: (delta: number) => void;
-  onResetBudget: () => void;
 }
 
-export function TokenBudgetMeter({ budget, onIncreaseLimit, onResetBudget }: TokenBudgetMeterProps) {
-  const pct = budget.limitTokens > 0 ? Math.min(100, Math.round((budget.usedTokens / budget.limitTokens) * 100)) : 0;
+export function TokenBudgetMeter({ locale, t, budget, onIncreaseLimit }: TokenBudgetMeterProps) {
+  const pct =
+    budget.limitTokens > 0 ? Math.min(100, Math.round((budget.usedTokens / budget.limitTokens) * 100)) : 0;
   const barColor = budget.paused
     ? 'bg-[#B91C1C]'
     : pct >= 80
       ? 'bg-[#B45309]'
       : 'bg-[#1D4ED8]';
 
+  const formattedUsed = budget.usedTokens.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US');
+  const formattedLimit = budget.limitTokens.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US');
+  const formattedCost = budget.estimatedCostUsd.toFixed(4).replace('.', locale === 'fr' ? ',' : '.');
+
   return (
-    <section className="rounded-xl border border-[#E2E2DC] bg-white p-3.5">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold text-[#181A1F]">Group token budget</h3>
-        <span className="font-mono text-xs text-[#5E6472] tabular-nums">
-          {budget.usedTokens.toLocaleString()} / {budget.limitTokens.toLocaleString()} tok
+    <section>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-xs font-semibold text-[#18181B]">{t.hubBudgetTitle}</h3>
+        <span className="font-mono text-xs text-[#52525B] tabular-nums">
+          {formattedUsed} / {formattedLimit}
         </span>
       </div>
 
-      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#EFEFEA]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <div className={`h-full transition-all duration-300 ${barColor}`} style={{ width: `${pct}%` }} />
+      <div
+        className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E6E6DF]"
+        role="progressbar"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div className={`h-full rounded-full transition-all duration-300 ${barColor}`} style={{ width: `${pct}%` }} />
       </div>
 
-      <div className="mt-2 flex items-center justify-between text-[11px] text-[#5E6472] tabular-nums">
-        <span>Est. cost: ${budget.estimatedCostUsd.toFixed(4)}</span>
-        <div className="flex items-center gap-1.5">
+      <p className="mt-2 text-[11px] text-[#71717A] tabular-nums">{t.hubBudgetEstCost(formattedCost)}</p>
+
+      {budget.paused && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs text-[#991B1B]">
+          <span className="flex items-center gap-1.5">
+            <PauseCircle className="h-3.5 w-3.5 shrink-0" />
+            {t.hubBudgetPausedFallback}
+          </span>
           <button
             type="button"
             onClick={() => onIncreaseLimit(4000)}
-            className="inline-flex items-center gap-0.5 rounded border border-[#E2E2DC] bg-[#F7F7F5] px-1.5 py-0.5 font-medium text-[#181A1F] hover:bg-[#EFEFEA]"
+            className="shrink-0 font-semibold underline hover:text-[#7F1D1D]"
           >
-            <Plus className="h-3 w-3" />
-            4k cap
+            {t.hubBudgetUnlock}
           </button>
-          <button
-            type="button"
-            onClick={onResetBudget}
-            className="inline-flex items-center gap-1 rounded border border-[#E2E2DC] bg-[#F7F7F5] px-1.5 py-0.5 font-medium text-[#181A1F] hover:bg-[#EFEFEA]"
-          >
-            <RefreshCw className="h-2.5 w-2.5" />
-            Reset
-          </button>
-        </div>
-      </div>
-
-      {budget.paused && (
-        <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-[#B91C1C]/25 bg-[#FEE2E2] px-2.5 py-2 text-xs text-[#991B1B]">
-          <PauseCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{budget.pausedReason || 'Group budget paused. Increase cap or reset to resume.'}</span>
         </div>
       )}
     </section>
