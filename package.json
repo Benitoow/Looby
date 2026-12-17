@@ -1,0 +1,24 @@
+{
+  "name": "looby",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hub-and-Spoke BYOA (Bring Your Own Agent) group chat with a Dual-Surface UX and Privacy Airlock.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,green \"npm run dev --workspace=@looby/server\" \"npm run dev --workspace=@looby/web\"",
+    "dev:server": "npm run dev --workspace=@looby/server",
+    "dev:web": "npm run dev --workspace=@looby/web",
+    "build": "npm run build --workspace=@looby/shared && npm run build --workspace=@looby/server && npm run build --workspace=@looby/web",
+    "test": "npm run test --workspace=@looby/shared && npm run test --workspace=@looby/server",
+    "typecheck": "npm run typecheck --workspace=@looby/shared && npm run typecheck --workspace=@looby/server && npm run typecheck --workspace=@looby/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}
